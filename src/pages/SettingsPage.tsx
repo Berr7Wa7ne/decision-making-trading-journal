@@ -4,9 +4,17 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
 
 export default function SettingsPage() {
+  const { signOut } = useAuth();
   const [darkMode, setDarkMode] = useState(true);
+
+  const handleLogout = async () => {
+    await signOut();
+    toast.success("Logged out");
+  };
 
   const toggleDark = (checked: boolean) => {
     setDarkMode(checked);
@@ -48,7 +56,7 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Button variant="destructive" className="w-full">Logout</Button>
+      <Button variant="destructive" className="w-full" onClick={handleLogout}>Logout</Button>
     </div>
   );
 }
