@@ -14,7 +14,240 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      checklists: {
+        Row: {
+          checklist_date: string
+          created_at: string
+          id: string
+          items: Json | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          checklist_date?: string
+          created_at?: string
+          id?: string
+          items?: Json | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          checklist_date?: string
+          created_at?: string
+          id?: string
+          items?: Json | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      daily_narratives: {
+        Row: {
+          created_at: string
+          crt_expectations: string | null
+          external_liquidity: string | null
+          htf_narrative: string | null
+          id: string
+          internal_liquidity: string | null
+          likely_purge_time: string | null
+          london_expectations: string | null
+          narrative_date: string
+          newyork_expectations: string | null
+          premium_discount_zones: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          crt_expectations?: string | null
+          external_liquidity?: string | null
+          htf_narrative?: string | null
+          id?: string
+          internal_liquidity?: string | null
+          likely_purge_time?: string | null
+          london_expectations?: string | null
+          narrative_date?: string
+          newyork_expectations?: string | null
+          premium_discount_zones?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          crt_expectations?: string | null
+          external_liquidity?: string | null
+          htf_narrative?: string | null
+          id?: string
+          internal_liquidity?: string | null
+          likely_purge_time?: string | null
+          london_expectations?: string | null
+          narrative_date?: string
+          newyork_expectations?: string | null
+          premium_discount_zones?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          default_account_size: number
+          default_risk_percent: number
+          id: string
+          preferred_pairs: string[] | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          default_account_size?: number
+          default_risk_percent?: number
+          id?: string
+          preferred_pairs?: string[] | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          default_account_size?: number
+          default_risk_percent?: number
+          id?: string
+          preferred_pairs?: string[] | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      trades: {
+        Row: {
+          account_size: number
+          created_at: string
+          direction: string
+          emotion_before: string | null
+          emotion_during: string | null
+          entry_type: string | null
+          followed_plan: boolean | null
+          htf_bias_respected: boolean | null
+          id: string
+          narrative_strength: string | null
+          notes: string | null
+          pair: string
+          pnl: number | null
+          position_size: number | null
+          result_r: number | null
+          risk_percent: number
+          session: string
+          stop_loss_pips: number | null
+          strategy: string
+          trade_date: string
+          trade_time: string | null
+          updated_at: string
+          user_id: string
+          valid_setup: boolean | null
+        }
+        Insert: {
+          account_size?: number
+          created_at?: string
+          direction: string
+          emotion_before?: string | null
+          emotion_during?: string | null
+          entry_type?: string | null
+          followed_plan?: boolean | null
+          htf_bias_respected?: boolean | null
+          id?: string
+          narrative_strength?: string | null
+          notes?: string | null
+          pair: string
+          pnl?: number | null
+          position_size?: number | null
+          result_r?: number | null
+          risk_percent?: number
+          session: string
+          stop_loss_pips?: number | null
+          strategy: string
+          trade_date?: string
+          trade_time?: string | null
+          updated_at?: string
+          user_id: string
+          valid_setup?: boolean | null
+        }
+        Update: {
+          account_size?: number
+          created_at?: string
+          direction?: string
+          emotion_before?: string | null
+          emotion_during?: string | null
+          entry_type?: string | null
+          followed_plan?: boolean | null
+          htf_bias_respected?: boolean | null
+          id?: string
+          narrative_strength?: string | null
+          notes?: string | null
+          pair?: string
+          pnl?: number | null
+          position_size?: number | null
+          result_r?: number | null
+          risk_percent?: number
+          session?: string
+          stop_loss_pips?: number | null
+          strategy?: string
+          trade_date?: string
+          trade_time?: string | null
+          updated_at?: string
+          user_id?: string
+          valid_setup?: boolean | null
+        }
+        Relationships: []
+      }
+      weekly_narratives: {
+        Row: {
+          action_plan: string | null
+          best_trades: string | null
+          created_at: string
+          emotional_patterns: string | null
+          htf_story: string | null
+          id: string
+          psychological_review: string | null
+          updated_at: string
+          user_id: string
+          week_start: string
+          weekly_draw_on_liquidity: string | null
+          worst_trades: string | null
+        }
+        Insert: {
+          action_plan?: string | null
+          best_trades?: string | null
+          created_at?: string
+          emotional_patterns?: string | null
+          htf_story?: string | null
+          id?: string
+          psychological_review?: string | null
+          updated_at?: string
+          user_id: string
+          week_start: string
+          weekly_draw_on_liquidity?: string | null
+          worst_trades?: string | null
+        }
+        Update: {
+          action_plan?: string | null
+          best_trades?: string | null
+          created_at?: string
+          emotional_patterns?: string | null
+          htf_story?: string | null
+          id?: string
+          psychological_review?: string | null
+          updated_at?: string
+          user_id?: string
+          week_start?: string
+          weekly_draw_on_liquidity?: string | null
+          worst_trades?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
