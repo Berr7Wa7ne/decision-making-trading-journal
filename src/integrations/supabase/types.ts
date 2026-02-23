@@ -17,6 +17,7 @@ export type Database = {
       checklists: {
         Row: {
           checklist_date: string
+          completed_at: string | null
           created_at: string
           id: string
           items: Json | null
@@ -26,6 +27,7 @@ export type Database = {
         }
         Insert: {
           checklist_date?: string
+          completed_at?: string | null
           created_at?: string
           id?: string
           items?: Json | null
@@ -35,6 +37,7 @@ export type Database = {
         }
         Update: {
           checklist_date?: string
+          completed_at?: string | null
           created_at?: string
           id?: string
           items?: Json | null
@@ -46,9 +49,18 @@ export type Database = {
       }
       daily_narratives: {
         Row: {
+          confidence: number | null
           created_at: string
           crt_expectations: string | null
+          crt_manipulation_dir: string | null
+          crt_notes: string | null
+          crt_range: string | null
+          discount_zone: number | null
+          draw_on_liquidity: string | null
+          ext_liq_above: number | null
+          ext_liq_below: number | null
           external_liquidity: string | null
+          htf_bias: string | null
           htf_narrative: string | null
           id: string
           internal_liquidity: string | null
@@ -57,13 +69,24 @@ export type Database = {
           narrative_date: string
           newyork_expectations: string | null
           premium_discount_zones: string | null
+          premium_zone: number | null
+          timeframes_reviewed: string[] | null
           updated_at: string
           user_id: string
         }
         Insert: {
+          confidence?: number | null
           created_at?: string
           crt_expectations?: string | null
+          crt_manipulation_dir?: string | null
+          crt_notes?: string | null
+          crt_range?: string | null
+          discount_zone?: number | null
+          draw_on_liquidity?: string | null
+          ext_liq_above?: number | null
+          ext_liq_below?: number | null
           external_liquidity?: string | null
+          htf_bias?: string | null
           htf_narrative?: string | null
           id?: string
           internal_liquidity?: string | null
@@ -72,13 +95,24 @@ export type Database = {
           narrative_date?: string
           newyork_expectations?: string | null
           premium_discount_zones?: string | null
+          premium_zone?: number | null
+          timeframes_reviewed?: string[] | null
           updated_at?: string
           user_id: string
         }
         Update: {
+          confidence?: number | null
           created_at?: string
           crt_expectations?: string | null
+          crt_manipulation_dir?: string | null
+          crt_notes?: string | null
+          crt_range?: string | null
+          discount_zone?: number | null
+          draw_on_liquidity?: string | null
+          ext_liq_above?: number | null
+          ext_liq_below?: number | null
           external_liquidity?: string | null
+          htf_bias?: string | null
           htf_narrative?: string | null
           id?: string
           internal_liquidity?: string | null
@@ -87,6 +121,8 @@ export type Database = {
           narrative_date?: string
           newyork_expectations?: string | null
           premium_discount_zones?: string | null
+          premium_zone?: number | null
+          timeframes_reviewed?: string[] | null
           updated_at?: string
           user_id?: string
         }
@@ -127,17 +163,25 @@ export type Database = {
           account_size: number
           created_at: string
           direction: string
+          dollar_risk: number | null
           emotion_before: string | null
           emotion_during: string | null
+          entry_quality: string | null
           entry_type: string | null
+          exit_quality: string | null
           followed_plan: boolean | null
           htf_bias_respected: boolean | null
           id: string
+          is_missed: boolean
+          missed_outcome: string | null
+          missed_reason: string | null
+          narrative_id: string | null
           narrative_strength: string | null
           notes: string | null
           pair: string
           pnl: number | null
           position_size: number | null
+          result: string | null
           result_r: number | null
           risk_percent: number
           session: string
@@ -153,17 +197,25 @@ export type Database = {
           account_size?: number
           created_at?: string
           direction: string
+          dollar_risk?: number | null
           emotion_before?: string | null
           emotion_during?: string | null
+          entry_quality?: string | null
           entry_type?: string | null
+          exit_quality?: string | null
           followed_plan?: boolean | null
           htf_bias_respected?: boolean | null
           id?: string
+          is_missed?: boolean
+          missed_outcome?: string | null
+          missed_reason?: string | null
+          narrative_id?: string | null
           narrative_strength?: string | null
           notes?: string | null
           pair: string
           pnl?: number | null
           position_size?: number | null
+          result?: string | null
           result_r?: number | null
           risk_percent?: number
           session: string
@@ -179,17 +231,25 @@ export type Database = {
           account_size?: number
           created_at?: string
           direction?: string
+          dollar_risk?: number | null
           emotion_before?: string | null
           emotion_during?: string | null
+          entry_quality?: string | null
           entry_type?: string | null
+          exit_quality?: string | null
           followed_plan?: boolean | null
           htf_bias_respected?: boolean | null
           id?: string
+          is_missed?: boolean
+          missed_outcome?: string | null
+          missed_reason?: string | null
+          narrative_id?: string | null
           narrative_strength?: string | null
           notes?: string | null
           pair?: string
           pnl?: number | null
           position_size?: number | null
+          result?: string | null
           result_r?: number | null
           risk_percent?: number
           session?: string
@@ -206,44 +266,83 @@ export type Database = {
       weekly_narratives: {
         Row: {
           action_plan: string | null
+          best_trade_id: string | null
+          best_trade_notes: string | null
           best_trades: string | null
           created_at: string
+          dominant_emotion: string | null
           emotional_patterns: string | null
+          emotions_affected: boolean | null
+          emotions_explanation: string | null
+          focus_rules: string | null
           htf_story: string | null
           id: string
+          improvement_1: string | null
+          improvement_2: string | null
+          improvement_3: string | null
           psychological_review: string | null
+          tilt_count: number | null
+          tilt_description: string | null
           updated_at: string
           user_id: string
           week_start: string
           weekly_draw_on_liquidity: string | null
+          worst_trade_id: string | null
+          worst_trade_notes: string | null
           worst_trades: string | null
         }
         Insert: {
           action_plan?: string | null
+          best_trade_id?: string | null
+          best_trade_notes?: string | null
           best_trades?: string | null
           created_at?: string
+          dominant_emotion?: string | null
           emotional_patterns?: string | null
+          emotions_affected?: boolean | null
+          emotions_explanation?: string | null
+          focus_rules?: string | null
           htf_story?: string | null
           id?: string
+          improvement_1?: string | null
+          improvement_2?: string | null
+          improvement_3?: string | null
           psychological_review?: string | null
+          tilt_count?: number | null
+          tilt_description?: string | null
           updated_at?: string
           user_id: string
           week_start: string
           weekly_draw_on_liquidity?: string | null
+          worst_trade_id?: string | null
+          worst_trade_notes?: string | null
           worst_trades?: string | null
         }
         Update: {
           action_plan?: string | null
+          best_trade_id?: string | null
+          best_trade_notes?: string | null
           best_trades?: string | null
           created_at?: string
+          dominant_emotion?: string | null
           emotional_patterns?: string | null
+          emotions_affected?: boolean | null
+          emotions_explanation?: string | null
+          focus_rules?: string | null
           htf_story?: string | null
           id?: string
+          improvement_1?: string | null
+          improvement_2?: string | null
+          improvement_3?: string | null
           psychological_review?: string | null
+          tilt_count?: number | null
+          tilt_description?: string | null
           updated_at?: string
           user_id?: string
           week_start?: string
           weekly_draw_on_liquidity?: string | null
+          worst_trade_id?: string | null
+          worst_trade_notes?: string | null
           worst_trades?: string | null
         }
         Relationships: []

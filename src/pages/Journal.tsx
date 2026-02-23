@@ -1,11 +1,13 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Loader2 } from "lucide-react";
+import { Plus, Loader2, EyeOff } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { motion } from "framer-motion";
+import { cn } from "@/lib/utils";
 
 export default function Journal() {
   const navigate = useNavigate();
@@ -24,6 +26,12 @@ export default function Journal() {
     },
     enabled: !!user,
   });
+
+  const narrativeStrengthDot = (strength: string | null) => {
+    if (!strength) return null;
+    const color = strength === "strong" ? "bg-profit" : strength === "moderate" ? "bg-warning" : "bg-loss";
+    return <span className={cn("inline-block h-2 w-2 rounded-full", color)} title={`Narrative: ${strength}`} />;
+  };
 
   return (
     <div className="relative mx-auto max-w-4xl space-y-6 p-4 md:p-6">
@@ -46,55 +54,82 @@ export default function Journal() {
           </Button>
         </div>
       ) : (
-        <div className="space-y-3">
-          {trades.map((trade) => (
-            <Card key={trade.id} className="border-border">
-              <CardContent className="flex items-center justify-between p-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold">{trade.pair}</span>
-                    <Badge variant={trade.direction === "buy" ? "default" : "destructive"} className="text-xs">
-                      {trade.direction?.toUpperCase()}
-                    </Badge>
-                    {trade.valid_setup !== null && (
-                      <Badge variant={trade.valid_setup ? "default" : "outline"} className="text-xs">
-                        {trade.valid_setup ? "Valid" : "Invalid"}
-                      </Badge>
+        <div className="space-y-2">
+          {trades.map((trade: any, i: number) => (
+            <motion.div
+              key={trade.id}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.03, duration: 0.2 }}
+            >
+              <Card className={cn("border-border transition-all hover:scale-[1.005]", trade.is_missed && "opacity-60")}>
+                <CardContent className="flex items-center justify-between p-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold">{trade.pair}</span>
+                      {trade.is_missed ? (
+                        <Badge variant="outline" className="gap-1 text-xs text-muted-foreground">
+                          <EyeOff className="h-3 w-3" />
+                          Missed
+                        </Badge>
+                      ) : (
+                        <Badge
+                          className={cn(
+                            "text-xs",
+                            trade.direction === "buy"
+                              ? "bg-profit text-profit-foreground"
+                              : "bg-loss text-loss-foreground"
+                          )}
+                        >
+                          {trade.direction?.toUpperCase()}
+                        </Badge>
+                      )}
+                      {trade.valid_setup !== null && !trade.is_missed && (
+                        <Badge variant={trade.valid_setup ? "default" : "outline"} className="text-xs">
+                          {trade.valid_setup ? "Valid" : "Invalid"}
+                        </Badge>
+                      )}
+                      {narrativeStrengthDot(trade.narrative_strength)}
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <span>{trade.session}</span>
+                      <span>·</span>
+                      <span>{trade.strategy}</span>
+                      <span>·</span>
+                      <span>{trade.trade_date}</span>
+                      {trade.emotion_before && (
+                        <>
+                          <span>·</span>
+                          <span className="capitalize">{trade.emotion_before}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    {!trade.is_missed && trade.result_r !== null && (
+                      <span className={cn("text-lg font-bold tabular-nums", trade.result_r >= 0 ? "text-profit" : "text-loss")}>
+                        {trade.result_r > 0 ? "+" : ""}{trade.result_r}R
+                      </span>
+                    )}
+                    {!trade.is_missed && trade.pnl !== null && (
+                      <p className={cn("text-xs tabular-nums", trade.pnl >= 0 ? "text-profit" : "text-loss")}>
+                        {trade.pnl >= 0 ? "+" : ""}${trade.pnl}
+                      </p>
+                    )}
+                    {trade.is_missed && trade.missed_outcome && (
+                      <span className="text-xs text-muted-foreground capitalize">{trade.missed_outcome}</span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span>{trade.session}</span>
-                    <span>·</span>
-                    <span>{trade.trade_date}</span>
-                    {trade.emotion_before && (
-                      <>
-                        <span>·</span>
-                        <span className="capitalize">{trade.emotion_before}</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-                <div className="text-right">
-                  {trade.result_r !== null && (
-                    <span className={`text-lg font-bold tabular-nums ${trade.result_r >= 0 ? "text-profit" : "text-loss"}`}>
-                      {trade.result_r > 0 ? "+" : ""}{trade.result_r}R
-                    </span>
-                  )}
-                  {trade.pnl !== null && (
-                    <p className={`text-xs tabular-nums ${trade.pnl >= 0 ? "text-profit" : "text-loss"}`}>
-                      {trade.pnl >= 0 ? "+" : ""}${trade.pnl}
-                    </p>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            </motion.div>
           ))}
         </div>
       )}
 
       <Button
         size="icon"
-        className="fixed bottom-20 right-4 z-40 h-14 w-14 rounded-full shadow-lg md:bottom-6"
+        className="fixed bottom-20 right-4 z-40 h-14 w-14 rounded-full shadow-lg glow-primary md:bottom-6"
         onClick={() => navigate("/journal/new")}
       >
         <Plus className="h-6 w-6" />
