@@ -5,102 +5,102 @@
 @layer base {
   :root {
     --background: 0 0% 100%;
-    --foreground: 220 15% 15%;
+    --foreground: 222 47% 11%;
 
-    --card: 0 0% 98%;
-    --card-foreground: 220 15% 15%;
+    --card: 210 40% 96%;
+    --card-foreground: 222 47% 11%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 220 15% 15%;
+    --popover-foreground: 222 47% 11%;
 
-    --primary: 220 70% 50%;
+    --primary: 239 84% 67%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 15% 92%;
-    --secondary-foreground: 220 15% 20%;
+    --secondary: 215 20% 92%;
+    --secondary-foreground: 222 47% 20%;
 
-    --muted: 220 15% 95%;
-    --muted-foreground: 220 10% 45%;
+    --muted: 215 20% 95%;
+    --muted-foreground: 215 16% 47%;
 
-    --accent: 220 15% 92%;
-    --accent-foreground: 220 15% 20%;
+    --accent: 215 20% 92%;
+    --accent-foreground: 222 47% 11%;
 
-    --destructive: 0 72% 51%;
+    --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 13% 88%;
-    --input: 220 13% 88%;
-    --ring: 220 70% 50%;
+    --border: 214 32% 88%;
+    --input: 214 32% 88%;
+    --ring: 239 84% 67%;
 
     --radius: 0.75rem;
 
     /* Trading semantic colors */
-    --profit: 142 71% 45%;
+    --profit: 160 84% 39%;
     --profit-foreground: 0 0% 100%;
-    --loss: 0 72% 51%;
+    --loss: 0 84% 60%;
     --loss-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 10%;
-    --info: 220 70% 50%;
+    --info: 217 91% 60%;
     --info-foreground: 0 0% 100%;
 
-    --sidebar-background: 220 15% 96%;
-    --sidebar-foreground: 220 15% 20%;
-    --sidebar-primary: 220 70% 50%;
+    --sidebar-background: 215 20% 96%;
+    --sidebar-foreground: 222 47% 20%;
+    --sidebar-primary: 239 84% 67%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 15% 92%;
-    --sidebar-accent-foreground: 220 15% 20%;
-    --sidebar-border: 220 13% 88%;
-    --sidebar-ring: 220 70% 50%;
+    --sidebar-accent: 215 20% 92%;
+    --sidebar-accent-foreground: 222 47% 20%;
+    --sidebar-border: 214 32% 88%;
+    --sidebar-ring: 239 84% 67%;
   }
 
   .dark {
-    --background: 220 16% 8%;
-    --foreground: 220 15% 90%;
+    --background: 222 47% 11%;
+    --foreground: 215 20% 90%;
 
-    --card: 220 16% 11%;
-    --card-foreground: 220 15% 90%;
+    --card: 217 33% 17%;
+    --card-foreground: 215 20% 90%;
 
-    --popover: 220 16% 11%;
-    --popover-foreground: 220 15% 90%;
+    --popover: 217 33% 17%;
+    --popover-foreground: 215 20% 90%;
 
-    --primary: 207 90% 54%;
-    --primary-foreground: 220 16% 8%;
+    --primary: 239 84% 67%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 14% 16%;
-    --secondary-foreground: 220 15% 85%;
+    --secondary: 217 33% 22%;
+    --secondary-foreground: 215 20% 85%;
 
-    --muted: 220 14% 16%;
-    --muted-foreground: 220 10% 55%;
+    --muted: 217 33% 22%;
+    --muted-foreground: 215 16% 55%;
 
-    --accent: 220 14% 18%;
-    --accent-foreground: 220 15% 90%;
+    --accent: 217 33% 24%;
+    --accent-foreground: 215 20% 90%;
 
     --destructive: 0 63% 45%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 14% 18%;
-    --input: 220 14% 20%;
-    --ring: 207 90% 54%;
+    --border: 217 33% 22%;
+    --input: 217 33% 24%;
+    --ring: 239 84% 67%;
 
     /* Trading semantic colors - dark */
-    --profit: 142 71% 45%;
+    --profit: 160 84% 39%;
     --profit-foreground: 0 0% 100%;
     --loss: 0 63% 45%;
     --loss-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 10%;
-    --info: 207 90% 54%;
-    --info-foreground: 220 16% 8%;
+    --info: 217 91% 60%;
+    --info-foreground: 222 47% 11%;
 
-    --sidebar-background: 220 16% 10%;
-    --sidebar-foreground: 220 15% 85%;
-    --sidebar-primary: 207 90% 54%;
-    --sidebar-primary-foreground: 220 16% 8%;
-    --sidebar-accent: 220 14% 16%;
-    --sidebar-accent-foreground: 220 15% 85%;
-    --sidebar-border: 220 14% 18%;
-    --sidebar-ring: 207 90% 54%;
+    --sidebar-background: 222 47% 13%;
+    --sidebar-foreground: 215 20% 85%;
+    --sidebar-primary: 239 84% 67%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 217 33% 22%;
+    --sidebar-accent-foreground: 215 20% 85%;
+    --sidebar-border: 217 33% 22%;
+    --sidebar-ring: 239 84% 67%;
   }
 }
 
@@ -111,5 +111,23 @@
 
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+@layer utilities {
+  .glow-primary {
+    box-shadow: 0 0 20px hsl(239 84% 67% / 0.15);
+  }
+  
+  .glow-profit {
+    box-shadow: 0 0 15px hsl(160 84% 39% / 0.2);
+  }
+  
+  .glow-loss {
+    box-shadow: 0 0 15px hsl(0 84% 60% / 0.2);
+  }
+  
+  .glow-warning {
+    box-shadow: 0 0 15px hsl(38 92% 50% / 0.2);
   }
 }

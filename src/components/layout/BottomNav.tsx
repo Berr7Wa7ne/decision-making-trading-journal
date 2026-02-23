@@ -1,4 +1,4 @@
-import { LayoutDashboard, BookOpen, ScrollText, BarChart3, Calculator, Settings } from "lucide-react";
+import { LayoutDashboard, BookOpen, ScrollText, BarChart3, Settings } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 
 const navItems = [
@@ -6,7 +6,7 @@ const navItems = [
   { to: "/journal", icon: BookOpen, label: "Journal" },
   { to: "/narrative", icon: ScrollText, label: "Narrative" },
   { to: "/analytics", icon: BarChart3, label: "Analytics" },
-  { to: "/calculator", icon: Calculator, label: "Calculator" },
+  { to: "/settings", icon: Settings, label: "Settings" },
 ];
 
 export function BottomNav() {
