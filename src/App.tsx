@@ -8,9 +8,9 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import Dashboard from "./pages/Dashboard";
 import Journal from "./pages/Journal";
 import NewTrade from "./pages/NewTrade";
+import MissedTrade from "./pages/MissedTrade";
 import Narrative from "./pages/Narrative";
 import Analytics from "./pages/Analytics";
-import RiskCalculator from "./pages/RiskCalculator";
 import SettingsPage from "./pages/SettingsPage";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
@@ -18,20 +18,6 @@ import NotFound from "./pages/NotFound";
 const queryClient = new QueryClient();
 
 function ProtectedRoutes() {
-  // const { session, loading } = useAuth();
-
-  // if (loading) {
-  //   return (
-  //     <div className="flex min-h-screen items-center justify-center bg-background">
-  //       <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-  //     </div>
-  //   );
-  // }
-
-  // if (!session) {
-  //   return <Navigate to="/auth" replace />;
-  // }
-
   return <AppLayout />;
 }
 
@@ -48,9 +34,9 @@ const App = () => (
               <Route path="/" element={<Dashboard />} />
               <Route path="/journal" element={<Journal />} />
               <Route path="/journal/new" element={<NewTrade />} />
+              <Route path="/journal/missed" element={<MissedTrade />} />
               <Route path="/narrative" element={<Narrative />} />
               <Route path="/analytics" element={<Analytics />} />
-              <Route path="/calculator" element={<RiskCalculator />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<NotFound />} />
