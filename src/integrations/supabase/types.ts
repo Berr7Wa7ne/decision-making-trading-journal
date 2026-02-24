@@ -68,6 +68,7 @@ export type Database = {
           london_expectations: string | null
           narrative_date: string
           newyork_expectations: string | null
+          pairs_in_focus: string[] | null
           premium_discount_zones: string | null
           premium_zone: number | null
           timeframes_reviewed: string[] | null
@@ -94,6 +95,7 @@ export type Database = {
           london_expectations?: string | null
           narrative_date?: string
           newyork_expectations?: string | null
+          pairs_in_focus?: string[] | null
           premium_discount_zones?: string | null
           premium_zone?: number | null
           timeframes_reviewed?: string[] | null
@@ -120,6 +122,7 @@ export type Database = {
           london_expectations?: string | null
           narrative_date?: string
           newyork_expectations?: string | null
+          pairs_in_focus?: string[] | null
           premium_discount_zones?: string | null
           premium_zone?: number | null
           timeframes_reviewed?: string[] | null
@@ -134,6 +137,7 @@ export type Database = {
           default_account_size: number
           default_risk_percent: number
           id: string
+          metric_card_order: string[] | null
           preferred_pairs: string[] | null
           updated_at: string
           user_id: string
@@ -143,6 +147,7 @@ export type Database = {
           default_account_size?: number
           default_risk_percent?: number
           id?: string
+          metric_card_order?: string[] | null
           preferred_pairs?: string[] | null
           updated_at?: string
           user_id: string
@@ -152,6 +157,7 @@ export type Database = {
           default_account_size?: number
           default_risk_percent?: number
           id?: string
+          metric_card_order?: string[] | null
           preferred_pairs?: string[] | null
           updated_at?: string
           user_id?: string

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils";
 export default function Journal() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [showMissedOnly, setShowMissedOnly] = useState(false);
 
   const { data: trades, isLoading } = useQuery({
     queryKey: ["trades", user?.id],
@@ -27,6 +29,10 @@ export default function Journal() {
     enabled: !!user,
   });
 
+  const filteredTrades = showMissedOnly
+    ? (trades || []).filter((t: any) => t.is_missed)
+    : trades || [];
+
   const narrativeStrengthDot = (strength: string | null) => {
     if (!strength) return null;
     const color = strength === "strong" ? "bg-profit" : strength === "moderate" ? "bg-warning" : "bg-loss";
@@ -40,27 +46,51 @@ export default function Journal() {
         <p className="text-sm text-muted-foreground">Your trade log</p>
       </div>
 
+      {/* Filter bar */}
+      <div className="flex items-center gap-2">
+        <button
+          onClick={() => setShowMissedOnly(false)}
+          className={cn(
+            "rounded-lg px-3 py-1.5 text-xs font-medium transition-all",
+            !showMissedOnly ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent"
+          )}
+        >
+          All Trades
+        </button>
+        <button
+          onClick={() => setShowMissedOnly(true)}
+          className={cn(
+            "rounded-lg px-3 py-1.5 text-xs font-medium transition-all",
+            showMissedOnly ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent"
+          )}
+        >
+          Missed Only
+        </button>
+      </div>
+
       {isLoading ? (
         <div className="flex justify-center py-16">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
-      ) : !trades || trades.length === 0 ? (
+      ) : filteredTrades.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-16 text-center">
-          <p className="text-muted-foreground">No trades recorded yet.</p>
+          <p className="text-muted-foreground">{showMissedOnly ? "No missed trades recorded." : "No trades recorded yet."}</p>
           <p className="mt-1 text-sm text-muted-foreground">Start logging your trades to build your journal.</p>
-          <Button className="mt-4 gap-2" onClick={() => navigate("/journal/new")}>
-            <Plus className="h-4 w-4" />
-            Add First Trade
-          </Button>
+          {!showMissedOnly && (
+            <Button className="mt-4 gap-2" onClick={() => navigate("/journal/new")}>
+              <Plus className="h-4 w-4" />
+              Add First Trade
+            </Button>
+          )}
         </div>
       ) : (
         <div className="space-y-2">
-          {trades.map((trade: any, i: number) => (
+          {filteredTrades.map((trade: any, i: number) => (
             <motion.div
               key={trade.id}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.03, duration: 0.2 }}
+              transition={{ delay: Math.min(i * 0.03, 0.3), duration: 0.2 }}
             >
               <Card className={cn("border-border transition-all hover:scale-[1.005]", trade.is_missed && "opacity-60")}>
                 <CardContent className="flex items-center justify-between p-4">
@@ -73,14 +103,7 @@ export default function Journal() {
                           Missed
                         </Badge>
                       ) : (
-                        <Badge
-                          className={cn(
-                            "text-xs",
-                            trade.direction === "buy"
-                              ? "bg-profit text-profit-foreground"
-                              : "bg-loss text-loss-foreground"
-                          )}
-                        >
+                        <Badge className={cn("text-xs", trade.direction === "buy" ? "bg-profit text-profit-foreground" : "bg-loss text-loss-foreground")}>
                           {trade.direction?.toUpperCase()}
                         </Badge>
                       )}
@@ -97,10 +120,10 @@ export default function Journal() {
                       <span>{trade.strategy}</span>
                       <span>·</span>
                       <span>{trade.trade_date}</span>
-                      {trade.emotion_before && (
+                      {trade.is_missed && trade.missed_reason && (
                         <>
                           <span>·</span>
-                          <span className="capitalize">{trade.emotion_before}</span>
+                          <span className="capitalize">{trade.missed_reason}</span>
                         </>
                       )}
                     </div>
