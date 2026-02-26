@@ -136,9 +136,13 @@ export type Database = {
           created_at: string
           default_account_size: number
           default_risk_percent: number
+          experience_level: string | null
+          full_name: string | null
           id: string
           metric_card_order: string[] | null
+          preferred_currency: string | null
           preferred_pairs: string[] | null
+          timezone: string | null
           updated_at: string
           user_id: string
         }
@@ -146,9 +150,13 @@ export type Database = {
           created_at?: string
           default_account_size?: number
           default_risk_percent?: number
+          experience_level?: string | null
+          full_name?: string | null
           id?: string
           metric_card_order?: string[] | null
+          preferred_currency?: string | null
           preferred_pairs?: string[] | null
+          timezone?: string | null
           updated_at?: string
           user_id: string
         }
@@ -156,9 +164,13 @@ export type Database = {
           created_at?: string
           default_account_size?: number
           default_risk_percent?: number
+          experience_level?: string | null
+          full_name?: string | null
           id?: string
           metric_card_order?: string[] | null
+          preferred_currency?: string | null
           preferred_pairs?: string[] | null
+          timezone?: string | null
           updated_at?: string
           user_id?: string
         }

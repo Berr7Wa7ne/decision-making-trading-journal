@@ -40,7 +40,7 @@ function getMetricValue(key: string, m: MetricData) {
     case "winRate":
       return `${m.winRate.toFixed(0)}%`;
     case "avgR":
-      return `${m.avgR.toFixed(2)}R`;
+      return `${m.avgR >= 0 ? "+" : ""}${m.avgR.toFixed(2)}R`;
     case "ecr":
       return `${m.ecr.toFixed(0)}%`;
     default:
@@ -49,10 +49,20 @@ function getMetricValue(key: string, m: MetricData) {
 }
 
 function getMetricSubtext(key: string, m: MetricData) {
-  if (key === "weeklyPnl") {
-    return `${m.weeklyPnl >= 0 ? "+" : ""}$${m.weeklyPnl.toFixed(0)}`;
+  switch (key) {
+    case "balance":
+      return `${m.weeklyPnl >= 0 ? "+" : ""}$${m.weeklyPnl.toFixed(0)} this week`;
+    case "weeklyPnl":
+      return `${m.weeklyPnl >= 0 ? "+" : ""}$${m.weeklyPnl.toFixed(0)}`;
+    case "winRate":
+      return "Last 20 trades";
+    case "avgR":
+      return "All trades";
+    case "ecr":
+      return "Execution score";
+    default:
+      return null;
   }
-  return null;
 }
 
 function getMetricColor(key: string, m: MetricData) {
@@ -60,11 +70,11 @@ function getMetricColor(key: string, m: MetricData) {
     case "balance":
       return m.weeklyPnl >= 0 ? "text-profit" : "text-loss";
     case "weeklyPnl":
-      return m.weeklyPnl >= 0 ? "text-profit" : "text-loss";
+      return m.weeklyPnl >= 0 ? "text-profit" : m.weeklyPnl < 0 ? "text-loss" : "text-muted-foreground";
     case "winRate":
-      return "text-foreground";
+      return m.winRate >= 50 ? "text-profit" : m.winRate > 0 ? "text-loss" : "text-muted-foreground";
     case "avgR":
-      return m.avgR >= 1 ? "text-profit" : m.avgR >= 0.5 ? "text-warning" : "text-loss";
+      return m.avgR >= 0.5 ? "text-profit" : m.avgR >= 0 ? "text-muted-foreground" : "text-loss";
     case "ecr":
       return m.ecr >= 75 ? "text-profit" : m.ecr >= 60 ? "text-warning" : "text-loss";
     default:
@@ -157,11 +167,9 @@ export function MetricCards({ metrics, userId, savedOrder }: MetricCardsProps) {
                     <p className={cn("mt-2 text-2xl font-bold tabular-nums whitespace-nowrap", getMetricColor(key, metrics))}>
                       {getMetricValue(key, metrics)}
                     </p>
-                    {subtext && (
-                      <p className="mt-0.5 text-xs text-muted-foreground tabular-nums whitespace-nowrap">
-                        {subtext}
-                      </p>
-                    )}
+                    <p className="mt-0.5 text-xs text-muted-foreground tabular-nums whitespace-nowrap min-h-[1rem]">
+                      {subtext || "\u00A0"}
+                    </p>
                   </CardContent>
                 </Card>
               </motion.div>

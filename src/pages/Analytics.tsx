@@ -5,9 +5,22 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemo } from "react";
 import { motion } from "framer-motion";
+import { cn } from "@/lib/utils";
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Cell,
 } from "recharts";
+
+function numColor(value: number): string {
+  if (value > 0) return "text-profit";
+  if (value < 0) return "text-loss";
+  return "text-muted-foreground";
+}
+
+function pctColor(value: number): string {
+  if (value >= 50) return "text-profit";
+  if (value > 0) return "text-loss";
+  return "text-muted-foreground";
+}
 
 export default function Analytics() {
   const { user } = useAuth();
@@ -29,38 +42,31 @@ export default function Analytics() {
   const realTrades = useMemo(() => (trades || []).filter((t: any) => !t.is_missed), [trades]);
 
   const metrics = useMemo(() => {
-    if (realTrades.length === 0) return { winRate: 0, avgR: 0, totalR: 0, ecr: 0, profitFactor: "—" };
-
+    if (realTrades.length === 0) return { winRate: 0, avgR: 0, totalR: 0, ecr: 0, profitFactor: "—", profitFactorNum: 0 };
     const withR = realTrades.filter((t: any) => t.result_r !== null);
     const wins = withR.filter((t: any) => t.result_r > 0);
     const losses = withR.filter((t: any) => t.result_r < 0);
     const winRate = withR.length > 0 ? (wins.length / withR.length) * 100 : 0;
     const avgR = withR.length > 0 ? withR.reduce((s: number, t: any) => s + t.result_r, 0) / withR.length : 0;
     const totalR = withR.reduce((s: number, t: any) => s + t.result_r, 0);
-
     const validCount = realTrades.filter((t: any) => t.valid_setup === true).length;
     const planCount = realTrades.filter((t: any) => t.followed_plan === true).length;
     const ecr = ((validCount + planCount) / (realTrades.length * 2)) * 100;
-
     const grossWins = wins.reduce((s: number, t: any) => s + t.result_r, 0);
     const grossLosses = Math.abs(losses.reduce((s: number, t: any) => s + t.result_r, 0));
+    const profitFactorNum = grossLosses > 0 ? grossWins / grossLosses : grossWins > 0 ? Infinity : 0;
     const profitFactor = grossLosses > 0 ? (grossWins / grossLosses).toFixed(2) : grossWins > 0 ? "∞" : "—";
-
-    return { winRate, avgR, totalR, ecr, profitFactor };
+    return { winRate, avgR, totalR, ecr, profitFactor, profitFactorNum };
   }, [realTrades]);
 
-  // Equity curve data
   const equityData = useMemo(() => {
     let cumR = 0;
-    return realTrades
-      .filter((t: any) => t.result_r !== null)
-      .map((t: any) => {
-        cumR += t.result_r;
-        return { date: t.trade_date, cumR: parseFloat(cumR.toFixed(2)) };
-      });
+    return realTrades.filter((t: any) => t.result_r !== null).map((t: any) => {
+      cumR += t.result_r;
+      return { date: t.trade_date, cumR: parseFloat(cumR.toFixed(2)) };
+    });
   }, [realTrades]);
 
-  // R Distribution data
   const rDistribution = useMemo(() => {
     const buckets: Record<string, number> = { "≤-2R": 0, "-1R": 0, "BE": 0, "1R": 0, "2R": 0, "3R+": 0 };
     realTrades.filter((t: any) => t.result_r !== null).forEach((t: any) => {
@@ -75,7 +81,6 @@ export default function Analytics() {
     return Object.entries(buckets).map(([label, count]) => ({ label, count }));
   }, [realTrades]);
 
-  // Session performance
   const sessionPerf = useMemo(() => {
     const sessionsMap: Record<string, { trades: number; wins: number; totalR: number; valid: number; plan: number }> = {};
     realTrades.forEach((t: any) => {
@@ -89,14 +94,13 @@ export default function Analytics() {
     });
     return Object.entries(sessionsMap).map(([session, d]) => ({
       session,
-      winRate: d.trades > 0 ? ((d.wins / d.trades) * 100).toFixed(0) : "0",
-      avgR: d.trades > 0 ? (d.totalR / d.trades).toFixed(2) : "0",
-      ecr: d.trades > 0 ? (((d.valid + d.plan) / (d.trades * 2)) * 100).toFixed(0) : "0",
+      winRate: d.trades > 0 ? (d.wins / d.trades) * 100 : 0,
+      avgR: d.trades > 0 ? d.totalR / d.trades : 0,
+      ecr: d.trades > 0 ? ((d.valid + d.plan) / (d.trades * 2)) * 100 : 0,
       trades: d.trades,
     }));
   }, [realTrades]);
 
-  // Setup performance
   const setupPerf = useMemo(() => {
     const setupMap: Record<string, { trades: number; wins: number; totalR: number }> = {};
     realTrades.forEach((t: any) => {
@@ -109,18 +113,18 @@ export default function Analytics() {
     return Object.entries(setupMap).map(([setup, d]) => ({
       setup,
       trades: d.trades,
-      winRate: d.trades > 0 ? ((d.wins / d.trades) * 100).toFixed(0) : "0",
-      avgR: d.trades > 0 ? (d.totalR / d.trades).toFixed(2) : "0",
-      totalR: d.totalR.toFixed(1),
+      winRate: d.trades > 0 ? (d.wins / d.trades) * 100 : 0,
+      avgR: d.trades > 0 ? d.totalR / d.trades : 0,
+      totalR: d.totalR,
     }));
   }, [realTrades]);
 
   const metricCards = [
-    { label: "Win Rate", value: `${metrics.winRate.toFixed(0)}%`, icon: Target },
-    { label: "Avg R", value: `${metrics.avgR.toFixed(2)}R`, icon: Award },
-    { label: "Total R", value: `${metrics.totalR.toFixed(1)}R`, icon: TrendingUp },
-    { label: "ECR", value: `${metrics.ecr.toFixed(0)}%`, icon: ShieldCheck },
-    { label: "Profit Factor", value: metrics.profitFactor, icon: BarChart3 },
+    { label: "Win Rate", value: `${metrics.winRate.toFixed(0)}%`, icon: Target, color: pctColor(metrics.winRate) },
+    { label: "Avg R", value: `${metrics.avgR >= 0 ? "+" : ""}${metrics.avgR.toFixed(2)}R`, icon: Award, color: numColor(metrics.avgR) },
+    { label: "Total R", value: `${metrics.totalR >= 0 ? "+" : ""}${metrics.totalR.toFixed(1)}R`, icon: TrendingUp, color: numColor(metrics.totalR) },
+    { label: "ECR", value: `${metrics.ecr.toFixed(0)}%`, icon: ShieldCheck, color: metrics.ecr >= 75 ? "text-profit" : metrics.ecr >= 60 ? "text-warning" : "text-loss" },
+    { label: "Profit Factor", value: metrics.profitFactor, icon: BarChart3, color: metrics.profitFactorNum >= 1 ? "text-profit" : metrics.profitFactorNum > 0 ? "text-loss" : "text-muted-foreground" },
   ];
 
   if (isLoading) {
@@ -148,7 +152,7 @@ export default function Analytics() {
                   <m.icon className="h-4 w-4" />
                   <span className="text-xs font-medium">{m.label}</span>
                 </div>
-                <p className="mt-2 text-2xl font-bold tabular-nums">{m.value}</p>
+                <p className={cn("mt-2 text-2xl font-bold tabular-nums", m.color)}>{m.value}</p>
               </CardContent>
             </Card>
           </motion.div>
@@ -161,9 +165,7 @@ export default function Analytics() {
           <CardHeader><CardTitle className="text-base">Equity Curve</CardTitle></CardHeader>
           <CardContent>
             {equityData.length === 0 ? (
-              <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">
-                No trade data yet.
-              </div>
+              <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">No trade data yet.</div>
             ) : (
               <ResponsiveContainer width="100%" height={200}>
                 <LineChart data={equityData}>
@@ -193,16 +195,7 @@ export default function Analytics() {
                   <Tooltip contentStyle={{ backgroundColor: "hsl(217 33% 17%)", border: "1px solid hsl(217 33% 22%)", borderRadius: "8px", fontSize: 12 }} />
                   <Bar dataKey="count" radius={[4, 4, 0, 0]}>
                     {rDistribution.map((entry, index) => (
-                      <Cell
-                        key={index}
-                        fill={
-                          entry.label.includes("-") || entry.label.includes("≤")
-                            ? "hsl(0 63% 45%)"
-                            : entry.label === "BE"
-                            ? "hsl(215 16% 55%)"
-                            : "hsl(160 84% 39%)"
-                        }
-                      />
+                      <Cell key={index} fill={entry.label.includes("-") || entry.label.includes("≤") ? "hsl(0 63% 45%)" : entry.label === "BE" ? "hsl(215 16% 55%)" : "hsl(160 84% 39%)"} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -212,7 +205,7 @@ export default function Analytics() {
         </Card>
       </div>
 
-      {/* Session Performance Split */}
+      {/* Session Performance */}
       {sessionPerf.length > 0 && (
         <Card className="border-border">
           <CardHeader><CardTitle className="text-base">Session Performance</CardTitle></CardHeader>
@@ -233,9 +226,9 @@ export default function Analytics() {
                     <tr key={s.session} className="border-b border-border/50">
                       <td className="py-2 font-medium">{s.session}</td>
                       <td className="py-2 text-right tabular-nums">{s.trades}</td>
-                      <td className="py-2 text-right tabular-nums">{s.winRate}%</td>
-                      <td className="py-2 text-right tabular-nums">{s.avgR}R</td>
-                      <td className="py-2 text-right tabular-nums">{s.ecr}%</td>
+                      <td className={cn("py-2 text-right tabular-nums", pctColor(s.winRate))}>{s.winRate.toFixed(0)}%</td>
+                      <td className={cn("py-2 text-right tabular-nums", numColor(s.avgR))}>{s.avgR.toFixed(2)}R</td>
+                      <td className={cn("py-2 text-right tabular-nums", s.ecr >= 75 ? "text-profit" : s.ecr >= 60 ? "text-warning" : "text-loss")}>{s.ecr.toFixed(0)}%</td>
                     </tr>
                   ))}
                 </tbody>
@@ -266,9 +259,9 @@ export default function Analytics() {
                     <tr key={s.setup} className="border-b border-border/50">
                       <td className="py-2 font-medium">{s.setup}</td>
                       <td className="py-2 text-right tabular-nums">{s.trades}</td>
-                      <td className="py-2 text-right tabular-nums">{s.winRate}%</td>
-                      <td className="py-2 text-right tabular-nums">{s.avgR}R</td>
-                      <td className="py-2 text-right tabular-nums">{s.totalR}R</td>
+                      <td className={cn("py-2 text-right tabular-nums", pctColor(s.winRate))}>{s.winRate.toFixed(0)}%</td>
+                      <td className={cn("py-2 text-right tabular-nums", numColor(s.avgR))}>{s.avgR.toFixed(2)}R</td>
+                      <td className={cn("py-2 text-right tabular-nums", numColor(s.totalR))}>{s.totalR.toFixed(1)}R</td>
                     </tr>
                   ))}
                 </tbody>

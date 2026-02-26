@@ -16,16 +16,16 @@ export function DesktopSidebar() {
         <TrendingUp className="h-6 w-6 text-primary" />
         <span className="text-lg font-bold tracking-tight">DeQuality</span>
       </div>
-      <nav className="flex flex-1 flex-col gap-1 p-3">
+      <nav className="flex flex-1 flex-col gap-2 p-3">
         {navItems.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
             end={item.to === "/"}
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+            className="flex items-center gap-3 rounded-lg px-3 py-3 text-base font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
             activeClassName="bg-accent text-foreground border-l-2 border-primary"
           >
-            <item.icon className="h-4 w-4" />
+            <item.icon className="h-5 w-5" />
             {item.label}
           </NavLink>
         ))}

@@ -1,0 +1,93 @@
+import { Bell, User } from "lucide-react";
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+
+function getSessionInfo(): { session: string; dateStr: string } {
+  const now = new Date();
+  const utcH = now.getUTCHours();
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const dateStr = `${days[now.getDay()]} ${now.getDate()} ${months[now.getMonth()]}`;
+
+  let session = "Off Market";
+  if (utcH >= 0 && utcH < 8) session = "Asian";
+  if (utcH >= 8 && utcH < 16) session = "London";
+  if (utcH >= 13 && utcH < 21) session = "New York";
+
+  return { session, dateStr };
+}
+
+function getInitials(name?: string | null): string {
+  if (!name) return "?";
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  return parts[0].substring(0, 2).toUpperCase();
+}
+
+export function TopBar() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [info, setInfo] = useState(getSessionInfo);
+
+  const { data: profile } = useQuery({
+    queryKey: ["profile", user?.id],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("user_id", user!.id)
+        .maybeSingle();
+      return data;
+    },
+    enabled: !!user,
+  });
+
+  useEffect(() => {
+    const interval = setInterval(() => setInfo(getSessionInfo()), 60000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const initials = getInitials(profile?.full_name);
+
+  return (
+    <header className="flex h-12 items-center justify-between border-b border-border bg-card px-4 md:px-6">
+      {/* Session pill */}
+      <div className="flex items-center gap-2">
+        <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-foreground">
+          {info.session} · {info.dateStr}
+        </span>
+      </div>
+
+      <div className="flex items-center gap-3">
+        {/* Notification bell */}
+        <Popover>
+          <PopoverTrigger asChild>
+            <button className="rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+              <Bell className="h-4 w-4" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-64">
+            <p className="text-sm font-medium">Notifications</p>
+            <p className="mt-2 text-xs text-muted-foreground">No notifications yet.</p>
+          </PopoverContent>
+        </Popover>
+
+        {/* Profile avatar */}
+        <button
+          onClick={() => navigate("/settings")}
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground transition-transform hover:scale-105"
+        >
+          {initials}
+        </button>
+      </div>
+    </header>
+  );
+}
