@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,16 +10,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
-import { Loader2, Star, Plus, ChevronDown, ChevronUp } from "lucide-react";
+import { Loader2, Star, ChevronDown, ChevronUp, AlertTriangle, X } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 
 const biasOptions = [
   { value: "bullish", label: "Bullish", color: "bg-profit text-profit-foreground" },
@@ -31,13 +25,13 @@ const purgeTimeOptions = ["London Open", "NY Open", "London Close", "Asian", "Ot
 const rangeOptions = ["Tight", "Normal", "Expanded"];
 const manipulationOptions = ["Upward sweep", "Downward sweep", "Uncertain"];
 
-function PillSelect({ options, value, onChange, colorMap }: { options: string[]; value: string; onChange: (v: string) => void; colorMap?: Record<string, string> }) {
+function PillSelect({ options, value, onChange }: { options: string[]; value: string; onChange: (v: string) => void }) {
   return (
     <div className="flex flex-wrap gap-2">
       {options.map((opt) => (
         <button key={opt} type="button" onClick={() => onChange(opt)}
           className={cn("rounded-lg px-3 py-1.5 text-xs font-medium transition-all",
-            value === opt ? colorMap?.[opt] || "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent"
+            value === opt ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent"
           )}>
           {opt}
         </button>
@@ -46,8 +40,8 @@ function PillSelect({ options, value, onChange, colorMap }: { options: string[];
   );
 }
 
-// ─── Daily Narrative Form (used inside modal) ───
-function DailyNarrativeForm({ narrative, onSaved, onClose }: { narrative: any | null; onSaved: () => void; onClose: () => void }) {
+// ─── Daily Narrative Form (inline, always visible) ───
+function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narrative: any | null; onSaved: () => void; onCancel?: () => void; isEditing?: boolean }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const today = new Date().toISOString().split("T")[0];
@@ -71,29 +65,40 @@ function DailyNarrativeForm({ narrative, onSaved, onClose }: { narrative: any | 
   const [pairsInFocus, setPairsInFocus] = useState<string>((narrative?.pairs_in_focus as string[] || []).join(", "));
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    setHtfBias(narrative?.htf_bias || "");
+    setHtfNarrative(narrative?.htf_narrative || "");
+    setDrawOnLiquidity(narrative?.draw_on_liquidity || "");
+    setTimeframesReviewed((narrative?.timeframes_reviewed as string[]) || []);
+    setExtLiqAbove(narrative?.ext_liq_above?.toString() || "");
+    setExtLiqBelow(narrative?.ext_liq_below?.toString() || "");
+    setInternalLiquidity(narrative?.internal_liquidity || "");
+    setPremiumZone(narrative?.premium_zone?.toString() || "");
+    setDiscountZone(narrative?.discount_zone?.toString() || "");
+    setLondonExp(narrative?.london_expectations || "");
+    setNyExp(narrative?.newyork_expectations || "");
+    setPurgeTime(narrative?.likely_purge_time || "");
+    setCrtRange(narrative?.crt_range || "");
+    setCrtManipulation(narrative?.crt_manipulation_dir || "");
+    setCrtNotes(narrative?.crt_expectations || "");
+    setConfidence(narrative?.confidence || 0);
+    setPairsInFocus((narrative?.pairs_in_focus as string[] || []).join(", "));
+  }, [narrative]);
+
   const handleSave = async () => {
     setSaving(true);
     const pairsArr = pairsInFocus.split(",").map((p) => p.trim()).filter(Boolean);
     const payload: any = {
       user_id: user!.id,
       narrative_date: narrative?.narrative_date || today,
-      htf_bias: htfBias || null,
-      htf_narrative: htfNarrative || null,
-      draw_on_liquidity: drawOnLiquidity || null,
+      htf_bias: htfBias || null, htf_narrative: htfNarrative || null, draw_on_liquidity: drawOnLiquidity || null,
       timeframes_reviewed: timeframesReviewed,
-      ext_liq_above: extLiqAbove ? parseFloat(extLiqAbove) : null,
-      ext_liq_below: extLiqBelow ? parseFloat(extLiqBelow) : null,
-      internal_liquidity: internalLiquidity || null,
-      premium_zone: premiumZone ? parseFloat(premiumZone) : null,
-      discount_zone: discountZone ? parseFloat(discountZone) : null,
-      london_expectations: londonExp || null,
-      newyork_expectations: nyExp || null,
-      likely_purge_time: purgeTime || null,
-      crt_range: crtRange || null,
-      crt_manipulation_dir: crtManipulation || null,
-      crt_expectations: crtNotes || null,
-      confidence: confidence || null,
-      pairs_in_focus: pairsArr,
+      ext_liq_above: extLiqAbove ? parseFloat(extLiqAbove) : null, ext_liq_below: extLiqBelow ? parseFloat(extLiqBelow) : null,
+      internal_liquidity: internalLiquidity || null, premium_zone: premiumZone ? parseFloat(premiumZone) : null,
+      discount_zone: discountZone ? parseFloat(discountZone) : null, london_expectations: londonExp || null,
+      newyork_expectations: nyExp || null, likely_purge_time: purgeTime || null, crt_range: crtRange || null,
+      crt_manipulation_dir: crtManipulation || null, crt_expectations: crtNotes || null,
+      confidence: confidence || null, pairs_in_focus: pairsArr,
     };
     if (narrative) {
       const { error } = await supabase.from("daily_narratives").update(payload).eq("id", narrative.id);
@@ -108,97 +113,86 @@ function DailyNarrativeForm({ narrative, onSaved, onClose }: { narrative: any | 
     queryClient.invalidateQueries({ queryKey: ["daily-narrative-today"] });
     queryClient.invalidateQueries({ queryKey: ["narrative-count"] });
     onSaved();
-    onClose();
   };
 
   return (
-    <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
-      {/* HTF */}
-      <div className="space-y-3">
-        <Label className="text-xs font-semibold">Directional Bias</Label>
-        <div className="flex gap-2">
-          {biasOptions.map((b) => (
-            <button key={b.value} type="button" onClick={() => setHtfBias(b.value)}
-              className={cn("flex-1 rounded-lg py-2.5 text-sm font-semibold transition-all", htfBias === b.value ? b.color : "bg-muted text-muted-foreground hover:bg-accent")}>
-              {b.label}
+    <Card className="border-border">
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base">{isEditing ? "Edit Daily Narrative" : "Build Daily Narrative"}</CardTitle>
+          {isEditing && onCancel && (
+            <button onClick={onCancel} className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+              Editing narrative for {narrative?.narrative_date} · <span className="text-primary underline">Cancel</span>
             </button>
-          ))}
+          )}
         </div>
-      </div>
-      <div className="space-y-1.5">
-        <Label className="text-xs">Where is price drawing to?</Label>
-        <Textarea value={htfNarrative} onChange={e => setHtfNarrative(e.target.value)} rows={2} />
-      </div>
-      <div className="space-y-1.5">
-        <Label className="text-xs">Draw on Liquidity</Label>
-        <Input value={drawOnLiquidity} onChange={e => setDrawOnLiquidity(e.target.value)} placeholder="e.g. Buy-side at 1.0950" />
-      </div>
-      <div className="space-y-1.5">
-        <Label className="text-xs">HTF Timeframes Reviewed</Label>
-        <div className="flex flex-wrap gap-3">
-          {htfTimeframes.map((tf) => (
-            <label key={tf} className="flex items-center gap-1.5 text-xs">
-              <Checkbox checked={timeframesReviewed.includes(tf)}
-                onCheckedChange={(checked) => setTimeframesReviewed(checked ? [...timeframesReviewed, tf] : timeframesReviewed.filter((t) => t !== tf))} />
-              {tf}
-            </label>
-          ))}
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="space-y-3">
+          <Label className="text-xs font-semibold">Directional Bias</Label>
+          <div className="flex gap-2">
+            {biasOptions.map((b) => (
+              <button key={b.value} type="button" onClick={() => setHtfBias(b.value)}
+                className={cn("flex-1 rounded-lg py-2.5 text-sm font-semibold transition-all", htfBias === b.value ? b.color : "bg-muted text-muted-foreground hover:bg-accent")}>
+                {b.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
-
-      {/* Key Levels */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5"><Label className="text-xs">Ext. Liq. Above</Label><Input type="number" value={extLiqAbove} onChange={e => setExtLiqAbove(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label className="text-xs">Ext. Liq. Below</Label><Input type="number" value={extLiqBelow} onChange={e => setExtLiqBelow(e.target.value)} /></div>
-      </div>
-      <div className="space-y-1.5"><Label className="text-xs">Internal Liquidity / FVGs</Label><Input value={internalLiquidity} onChange={e => setInternalLiquidity(e.target.value)} /></div>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5"><Label className="text-xs">Premium Zone</Label><Input type="number" value={premiumZone} onChange={e => setPremiumZone(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label className="text-xs">Discount Zone</Label><Input type="number" value={discountZone} onChange={e => setDiscountZone(e.target.value)} /></div>
-      </div>
-
-      {/* Session */}
-      <div className="space-y-1.5"><Label className="text-xs">London Expectation</Label><Textarea value={londonExp} onChange={e => setLondonExp(e.target.value)} rows={2} /></div>
-      <div className="space-y-1.5"><Label className="text-xs">NY Expectation</Label><Textarea value={nyExp} onChange={e => setNyExp(e.target.value)} rows={2} /></div>
-
-      {/* CRT */}
-      <div className="space-y-1.5"><Label className="text-xs">Likely Purge Time</Label><PillSelect options={purgeTimeOptions} value={purgeTime} onChange={setPurgeTime} /></div>
-      <div className="space-y-1.5"><Label className="text-xs">Expected Range</Label><PillSelect options={rangeOptions} value={crtRange} onChange={setCrtRange} /></div>
-      <div className="space-y-1.5"><Label className="text-xs">Manipulation Direction</Label><PillSelect options={manipulationOptions} value={crtManipulation} onChange={setCrtManipulation} /></div>
-      <div className="space-y-1.5"><Label className="text-xs">CRT Notes</Label><Textarea value={crtNotes} onChange={e => setCrtNotes(e.target.value)} rows={2} /></div>
-
-      {/* Pairs in Focus */}
-      <div className="space-y-1.5">
-        <Label className="text-xs">Pairs in Focus Today</Label>
-        <Input value={pairsInFocus} onChange={e => setPairsInFocus(e.target.value)} placeholder="EUR/USD, GBP/USD, NAS100" />
-        <p className="text-[10px] text-muted-foreground">Comma-separated. Used for narrative alignment on dashboard.</p>
-      </div>
-
-      {/* Confidence */}
-      <div className="space-y-1.5">
-        <Label className="text-xs">Confidence Rating</Label>
-        <div className="flex items-center gap-1">
-          {[1, 2, 3, 4, 5].map((star) => (
-            <button key={star} type="button" onClick={() => setConfidence(star)} className="p-1 transition-transform hover:scale-110">
-              <Star className={cn("h-6 w-6", star <= confidence ? "fill-warning text-warning" : "text-muted-foreground")} />
-            </button>
-          ))}
+        <div className="space-y-1.5"><Label className="text-xs">Where is price drawing to?</Label><Textarea value={htfNarrative} onChange={e => setHtfNarrative(e.target.value)} rows={2} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Draw on Liquidity</Label><Input value={drawOnLiquidity} onChange={e => setDrawOnLiquidity(e.target.value)} placeholder="e.g. Buy-side at 1.0950" /></div>
+        <div className="space-y-1.5"><Label className="text-xs">HTF Timeframes Reviewed</Label>
+          <div className="flex flex-wrap gap-3">
+            {htfTimeframes.map((tf) => (
+              <label key={tf} className="flex items-center gap-1.5 text-xs">
+                <Checkbox checked={timeframesReviewed.includes(tf)} onCheckedChange={(checked) => setTimeframesReviewed(checked ? [...timeframesReviewed, tf] : timeframesReviewed.filter((t) => t !== tf))} />
+                {tf}
+              </label>
+            ))}
+          </div>
         </div>
-      </div>
-
-      <Button className="w-full h-11" onClick={handleSave} disabled={saving}>
-        {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-        Save Daily Narrative
-      </Button>
-    </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5"><Label className="text-xs">Ext. Liq. Above</Label><Input type="number" value={extLiqAbove} onChange={e => setExtLiqAbove(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label className="text-xs">Ext. Liq. Below</Label><Input type="number" value={extLiqBelow} onChange={e => setExtLiqBelow(e.target.value)} /></div>
+        </div>
+        <div className="space-y-1.5"><Label className="text-xs">Internal Liquidity / FVGs</Label><Input value={internalLiquidity} onChange={e => setInternalLiquidity(e.target.value)} /></div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5"><Label className="text-xs">Premium Zone</Label><Input type="number" value={premiumZone} onChange={e => setPremiumZone(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label className="text-xs">Discount Zone</Label><Input type="number" value={discountZone} onChange={e => setDiscountZone(e.target.value)} /></div>
+        </div>
+        <div className="space-y-1.5"><Label className="text-xs">London Expectation</Label><Textarea value={londonExp} onChange={e => setLondonExp(e.target.value)} rows={2} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">NY Expectation</Label><Textarea value={nyExp} onChange={e => setNyExp(e.target.value)} rows={2} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Likely Purge Time</Label><PillSelect options={purgeTimeOptions} value={purgeTime} onChange={setPurgeTime} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Expected Range</Label><PillSelect options={rangeOptions} value={crtRange} onChange={setCrtRange} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Manipulation Direction</Label><PillSelect options={manipulationOptions} value={crtManipulation} onChange={setCrtManipulation} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">CRT Notes</Label><Textarea value={crtNotes} onChange={e => setCrtNotes(e.target.value)} rows={2} /></div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Pairs in Focus Today</Label>
+          <Input value={pairsInFocus} onChange={e => setPairsInFocus(e.target.value)} placeholder="EUR/USD, GBP/USD, NAS100" />
+          <p className="text-[10px] text-muted-foreground">Comma-separated. Used for narrative alignment on dashboard.</p>
+        </div>
+        <div className="space-y-1.5"><Label className="text-xs">Confidence Rating</Label>
+          <div className="flex items-center gap-1">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button key={star} type="button" onClick={() => setConfidence(star)} className="p-1 transition-transform hover:scale-110">
+                <Star className={cn("h-6 w-6", star <= confidence ? "fill-warning text-warning" : "text-muted-foreground")} />
+              </button>
+            ))}
+          </div>
+        </div>
+        <Button className="w-full h-11" onClick={handleSave} disabled={saving}>
+          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {isEditing ? "Save Changes" : "Save Daily Narrative"}
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
 
-// ─── Weekly Form (used inside modal) ───
-function WeeklyReviewForm({ narrative, onSaved, onClose }: { narrative: any | null; onSaved: () => void; onClose: () => void }) {
+// ─── Weekly Form (inline, always visible) ───
+function WeeklyReviewForm({ narrative, onSaved, onCancel, isEditing }: { narrative: any | null; onSaved: () => void; onCancel?: () => void; isEditing?: boolean }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-
   const weekStart = (() => { const d = new Date(); d.setDate(d.getDate() - d.getDay() + 1); return d.toISOString().split("T")[0]; })();
 
   const [htfStory, setHtfStory] = useState(narrative?.htf_story || "");
@@ -216,23 +210,33 @@ function WeeklyReviewForm({ narrative, onSaved, onClose }: { narrative: any | nu
   const [focusRules, setFocusRules] = useState(narrative?.focus_rules || "");
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    setHtfStory(narrative?.htf_story || "");
+    setWeeklyDraw(narrative?.weekly_draw_on_liquidity || "");
+    setBestTradeNotes(narrative?.best_trade_notes || "");
+    setWorstTradeNotes(narrative?.worst_trade_notes || "");
+    setDominantEmotion(narrative?.dominant_emotion || "");
+    setEmotionsAffected(narrative?.emotions_affected === true ? "yes" : narrative?.emotions_affected === false ? "no" : "");
+    setEmotionsExplanation(narrative?.emotions_explanation || "");
+    setTiltCount(narrative?.tilt_count?.toString() || "0");
+    setTiltDescription(narrative?.tilt_description || "");
+    setImprovement1(narrative?.improvement_1 || "");
+    setImprovement2(narrative?.improvement_2 || "");
+    setImprovement3(narrative?.improvement_3 || "");
+    setFocusRules(narrative?.focus_rules || "");
+  }, [narrative]);
+
   const handleSave = async () => {
     setSaving(true);
     const payload: any = {
-      user_id: user!.id,
-      week_start: narrative?.week_start || weekStart,
-      htf_story: htfStory || null,
-      weekly_draw_on_liquidity: weeklyDraw || null,
-      best_trade_notes: bestTradeNotes || null,
-      worst_trade_notes: worstTradeNotes || null,
+      user_id: user!.id, week_start: narrative?.week_start || weekStart,
+      htf_story: htfStory || null, weekly_draw_on_liquidity: weeklyDraw || null,
+      best_trade_notes: bestTradeNotes || null, worst_trade_notes: worstTradeNotes || null,
       dominant_emotion: dominantEmotion || null,
       emotions_affected: emotionsAffected ? emotionsAffected === "yes" : null,
-      emotions_explanation: emotionsExplanation || null,
-      tilt_count: parseInt(tiltCount) || 0,
-      tilt_description: tiltDescription || null,
-      improvement_1: improvement1 || null,
-      improvement_2: improvement2 || null,
-      improvement_3: improvement3 || null,
+      emotions_explanation: emotionsExplanation || null, tilt_count: parseInt(tiltCount) || 0,
+      tilt_description: tiltDescription || null, improvement_1: improvement1 || null,
+      improvement_2: improvement2 || null, improvement_3: improvement3 || null,
       focus_rules: focusRules || null,
     };
     if (narrative) {
@@ -247,42 +251,51 @@ function WeeklyReviewForm({ narrative, onSaved, onClose }: { narrative: any | nu
     queryClient.invalidateQueries({ queryKey: ["weekly-narratives"] });
     queryClient.invalidateQueries({ queryKey: ["weekly-count"] });
     onSaved();
-    onClose();
   };
 
   return (
-    <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
-      <div className="space-y-1.5"><Label className="text-xs">HTF Weekly Story</Label><Textarea value={htfStory} onChange={e => setHtfStory(e.target.value)} rows={3} /></div>
-      <div className="space-y-1.5"><Label className="text-xs">Weekly Draw on Liquidity</Label><Input value={weeklyDraw} onChange={e => setWeeklyDraw(e.target.value)} /></div>
-      <div className="space-y-1.5"><Label className="text-xs">Best Trade Notes</Label><Textarea value={bestTradeNotes} onChange={e => setBestTradeNotes(e.target.value)} rows={2} /></div>
-      <div className="space-y-1.5"><Label className="text-xs">Worst Trade / Mistake</Label><Textarea value={worstTradeNotes} onChange={e => setWorstTradeNotes(e.target.value)} rows={2} /></div>
-      <div className="space-y-1.5"><Label className="text-xs">Dominant Emotion</Label><Input value={dominantEmotion} onChange={e => setDominantEmotion(e.target.value)} /></div>
-      <div className="space-y-1.5">
-        <Label className="text-xs">Emotions Affected Decisions?</Label>
-        <div className="flex gap-2">
-          {[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }].map((opt) => (
-            <button key={opt.value} type="button" onClick={() => setEmotionsAffected(opt.value)}
-              className={cn("flex-1 rounded-lg py-2 text-sm font-semibold transition-all", emotionsAffected === opt.value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
-              {opt.label}
+    <Card className="border-border">
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base">{isEditing ? "Edit Weekly Review" : "Weekly Review"}</CardTitle>
+          {isEditing && onCancel && (
+            <button onClick={onCancel} className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+              Editing review for week of {narrative?.week_start} · <span className="text-primary underline">Cancel</span>
             </button>
-          ))}
+          )}
         </div>
-      </div>
-      {emotionsAffected === "yes" && <Textarea value={emotionsExplanation} onChange={e => setEmotionsExplanation(e.target.value)} placeholder="Explain..." rows={2} />}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5"><Label className="text-xs">Tilt Count</Label><Input type="number" value={tiltCount} onChange={e => setTiltCount(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label className="text-xs">Tilt Description</Label><Input value={tiltDescription} onChange={e => setTiltDescription(e.target.value)} /></div>
-      </div>
-      <div className="space-y-1.5"><Label className="text-xs">Improvement 1</Label><Input value={improvement1} onChange={e => setImprovement1(e.target.value)} placeholder="I will specifically improve..." /></div>
-      <div className="space-y-1.5"><Label className="text-xs">Improvement 2</Label><Input value={improvement2} onChange={e => setImprovement2(e.target.value)} placeholder="I will specifically improve..." /></div>
-      <div className="space-y-1.5"><Label className="text-xs">Improvement 3</Label><Input value={improvement3} onChange={e => setImprovement3(e.target.value)} placeholder="I will specifically improve..." /></div>
-      <div className="space-y-1.5"><Label className="text-xs">Rules to Focus On</Label><Textarea value={focusRules} onChange={e => setFocusRules(e.target.value)} rows={2} /></div>
-
-      <Button className="w-full h-11" onClick={handleSave} disabled={saving}>
-        {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-        Save Weekly Review
-      </Button>
-    </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="space-y-1.5"><Label className="text-xs">HTF Weekly Story</Label><Textarea value={htfStory} onChange={e => setHtfStory(e.target.value)} rows={3} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Weekly Draw on Liquidity</Label><Input value={weeklyDraw} onChange={e => setWeeklyDraw(e.target.value)} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Best Trade Notes</Label><Textarea value={bestTradeNotes} onChange={e => setBestTradeNotes(e.target.value)} rows={2} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Worst Trade / Mistake</Label><Textarea value={worstTradeNotes} onChange={e => setWorstTradeNotes(e.target.value)} rows={2} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Dominant Emotion</Label><Input value={dominantEmotion} onChange={e => setDominantEmotion(e.target.value)} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Emotions Affected Decisions?</Label>
+          <div className="flex gap-2">
+            {[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }].map((opt) => (
+              <button key={opt.value} type="button" onClick={() => setEmotionsAffected(opt.value)}
+                className={cn("flex-1 rounded-lg py-2 text-sm font-semibold transition-all", emotionsAffected === opt.value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {emotionsAffected === "yes" && <Textarea value={emotionsExplanation} onChange={e => setEmotionsExplanation(e.target.value)} placeholder="Explain..." rows={2} />}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5"><Label className="text-xs">Tilt Count</Label><Input type="number" value={tiltCount} onChange={e => setTiltCount(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label className="text-xs">Tilt Description</Label><Input value={tiltDescription} onChange={e => setTiltDescription(e.target.value)} /></div>
+        </div>
+        <div className="space-y-1.5"><Label className="text-xs">Improvement 1</Label><Input value={improvement1} onChange={e => setImprovement1(e.target.value)} placeholder="I will specifically improve..." /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Improvement 2</Label><Input value={improvement2} onChange={e => setImprovement2(e.target.value)} placeholder="I will specifically improve..." /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Improvement 3</Label><Input value={improvement3} onChange={e => setImprovement3(e.target.value)} placeholder="I will specifically improve..." /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Rules to Focus On</Label><Textarea value={focusRules} onChange={e => setFocusRules(e.target.value)} rows={2} /></div>
+        <Button className="w-full h-11" onClick={handleSave} disabled={saving}>
+          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {isEditing ? "Save Changes" : "Save Weekly Review"}
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -291,198 +304,209 @@ export default function Narrative() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const defaultTab = searchParams.get("tab") || "daily";
-  const [dailyFormOpen, setDailyFormOpen] = useState(false);
-  const [weeklyFormOpen, setWeeklyFormOpen] = useState(false);
   const [editingNarrative, setEditingNarrative] = useState<any>(null);
   const [editingWeekly, setEditingWeekly] = useState<any>(null);
   const [expandedDaily, setExpandedDaily] = useState<string | null>(null);
   const [expandedWeekly, setExpandedWeekly] = useState<string | null>(null);
+  const [weeklyBannerDismissed, setWeeklyBannerDismissed] = useState(false);
+  const formRef = useRef<HTMLDivElement>(null);
 
-  // Fetch all daily narratives
-  const { data: dailyNarratives, isLoading: dailyLoading, refetch: refetchDaily } = useQuery({
+  const { data: dailyNarratives, isLoading: dailyLoading } = useQuery({
     queryKey: ["daily-narratives", user?.id],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("daily_narratives")
-        .select("*")
-        .order("narrative_date", { ascending: false });
+      const { data, error } = await supabase.from("daily_narratives").select("*").order("narrative_date", { ascending: false });
       if (error) throw error;
       return data;
     },
     enabled: !!user,
   });
 
-  // Fetch all weekly narratives
-  const { data: weeklyNarratives, isLoading: weeklyLoading, refetch: refetchWeekly } = useQuery({
+  const { data: weeklyNarratives, isLoading: weeklyLoading } = useQuery({
     queryKey: ["weekly-narratives", user?.id],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("weekly_narratives")
-        .select("*")
-        .order("week_start", { ascending: false });
+      const { data, error } = await supabase.from("weekly_narratives").select("*").order("week_start", { ascending: false });
       if (error) throw error;
       return data;
     },
     enabled: !!user,
   });
 
-  const openDailyEdit = (n: any) => {
-    setEditingNarrative(n);
-    setDailyFormOpen(true);
+  // Check Monday weekly review nudge
+  const isMonday = new Date().getDay() === 1;
+  const lastWeekStart = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() - d.getDay() - 6); // Previous Monday
+    return d.toISOString().split("T")[0];
+  })();
+  const hasLastWeekReview = weeklyNarratives?.some((n: any) => n.week_start === lastWeekStart);
+  const showWeeklyBanner = isMonday && !hasLastWeekReview && !weeklyBannerDismissed && !weeklyLoading;
+
+  const scrollToForm = () => {
+    formRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const openWeeklyEdit = (n: any) => {
-    setEditingWeekly(n);
-    setWeeklyFormOpen(true);
+  const handleEditDaily = (n: any) => {
+    setEditingNarrative(n);
+    scrollToForm();
   };
+
+  const handleEditWeekly = (n: any) => {
+    setEditingWeekly(n);
+    scrollToForm();
+  };
+
+  const [activeTab, setActiveTab] = useState(defaultTab);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Narrative</h1>
-        <p className="text-sm text-muted-foreground">Daily and weekly narrative history</p>
+        <p className="text-sm text-muted-foreground">Build your daily and weekly narratives</p>
       </div>
 
-      <Tabs defaultValue={defaultTab}>
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="w-full">
           <TabsTrigger value="daily" className="flex-1">Daily</TabsTrigger>
           <TabsTrigger value="weekly" className="flex-1">Weekly</TabsTrigger>
         </TabsList>
 
         {/* ─── Daily Tab ─── */}
-        <TabsContent value="daily" className="mt-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-muted-foreground">All Daily Narratives</h2>
-            <Button size="sm" variant="outline" className="gap-1" onClick={() => { setEditingNarrative(null); setDailyFormOpen(true); }}>
-              <Plus className="h-3.5 w-3.5" /> Add Narrative
-            </Button>
-          </div>
-
-          {dailyLoading ? (
-            <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
-          ) : !dailyNarratives || dailyNarratives.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-16 text-center">
-              <p className="text-muted-foreground">No daily narratives yet.</p>
-              <Button className="mt-4 gap-2" onClick={() => { setEditingNarrative(null); setDailyFormOpen(true); }}>
-                <Plus className="h-4 w-4" /> Build Your First Narrative
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {dailyNarratives.map((n: any) => (
-                <Card key={n.id} className="border-border">
-                  <CardContent className="p-3">
-                    <button onClick={() => setExpandedDaily(expandedDaily === n.id ? null : n.id)} className="flex w-full items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <span className="text-sm font-semibold tabular-nums">{n.narrative_date}</span>
-                        {n.htf_bias && (
-                          <Badge className={cn("text-[10px]",
-                            n.htf_bias === "bullish" ? "bg-profit text-profit-foreground" : n.htf_bias === "bearish" ? "bg-loss text-loss-foreground" : "bg-muted text-muted-foreground"
-                          )}>
-                            {n.htf_bias.charAt(0).toUpperCase() + n.htf_bias.slice(1)}
-                          </Badge>
-                        )}
-                        {(n.pairs_in_focus as string[] || []).length > 0 && (
-                          <div className="hidden sm:flex gap-1">
-                            {(n.pairs_in_focus as string[]).slice(0, 3).map((p: string) => (
-                              <Badge key={p} variant="outline" className="text-[10px]">{p}</Badge>
-                            ))}
-                          </div>
-                        )}
-                        {n.confidence > 0 && (
-                          <div className="flex items-center gap-0.5">
-                            {[1, 2, 3, 4, 5].map((s) => (
-                              <Star key={s} className={cn("h-3 w-3", s <= n.confidence ? "fill-warning text-warning" : "text-muted-foreground/20")} />
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                      {expandedDaily === n.id ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
-                    </button>
-                    {expandedDaily === n.id && (
-                      <div className="mt-3 space-y-2 border-t border-border pt-3 text-sm">
-                        {n.draw_on_liquidity && <p><span className="text-muted-foreground">Draw:</span> {n.draw_on_liquidity}</p>}
-                        {n.london_expectations && <p><span className="text-muted-foreground">London:</span> {n.london_expectations}</p>}
-                        {n.newyork_expectations && <p><span className="text-muted-foreground">NY:</span> {n.newyork_expectations}</p>}
-                        {n.htf_narrative && <p><span className="text-muted-foreground">Narrative:</span> {n.htf_narrative}</p>}
-                        <Button size="sm" variant="outline" className="mt-2" onClick={() => openDailyEdit(n)}>Edit</Button>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              ))}
+        <TabsContent value="daily" className="mt-4 space-y-6">
+          {/* Monday nudge banner */}
+          {showWeeklyBanner && (
+            <div className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-3">
+              <AlertTriangle className="mt-0.5 h-4 w-4 text-warning shrink-0" />
+              <div className="flex-1">
+                <p className="text-sm font-medium">You haven't reviewed last week yet.</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Consistent weekly reviews improve your analytics accuracy and will power your AI feedback when it launches.</p>
+                <div className="flex gap-2 mt-2">
+                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setActiveTab("weekly")}>Review Last Week</Button>
+                  <Button size="sm" variant="ghost" className="h-7 text-xs text-muted-foreground" onClick={() => setWeeklyBannerDismissed(true)}>Skip for Now</Button>
+                </div>
+              </div>
             </div>
           )}
+
+          {/* Form always at top */}
+          <div ref={formRef}>
+            <DailyNarrativeForm
+              narrative={editingNarrative}
+              isEditing={!!editingNarrative}
+              onSaved={() => setEditingNarrative(null)}
+              onCancel={() => setEditingNarrative(null)}
+            />
+          </div>
+
+          {/* History */}
+          <div className="space-y-3">
+            <h2 className="text-sm font-semibold text-muted-foreground">All Daily Narratives</h2>
+            {dailyLoading ? (
+              <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+            ) : !dailyNarratives || dailyNarratives.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-10 text-center">
+                <p className="text-muted-foreground">No daily narratives yet. Use the form above to build your first one.</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {dailyNarratives.map((n: any) => (
+                  <Card key={n.id} className="border-border">
+                    <CardContent className="p-3">
+                      <button onClick={() => setExpandedDaily(expandedDaily === n.id ? null : n.id)} className="flex w-full items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <span className="text-sm font-semibold tabular-nums">{n.narrative_date}</span>
+                          {n.htf_bias && (
+                            <Badge className={cn("text-[10px]",
+                              n.htf_bias === "bullish" ? "bg-profit text-profit-foreground" : n.htf_bias === "bearish" ? "bg-loss text-loss-foreground" : "bg-muted text-muted-foreground"
+                            )}>
+                              {n.htf_bias.charAt(0).toUpperCase() + n.htf_bias.slice(1)}
+                            </Badge>
+                          )}
+                          {(n.pairs_in_focus as string[] || []).length > 0 && (
+                            <div className="hidden sm:flex gap-1">
+                              {(n.pairs_in_focus as string[]).slice(0, 3).map((p: string) => (
+                                <Badge key={p} variant="outline" className="text-[10px]">{p}</Badge>
+                              ))}
+                            </div>
+                          )}
+                          {n.confidence > 0 && (
+                            <div className="flex items-center gap-0.5">
+                              {[1, 2, 3, 4, 5].map((s) => (
+                                <Star key={s} className={cn("h-3 w-3", s <= n.confidence ? "fill-warning text-warning" : "text-muted-foreground/20")} />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        {expandedDaily === n.id ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+                      </button>
+                      {expandedDaily === n.id && (
+                        <div className="mt-3 space-y-2 border-t border-border pt-3 text-sm">
+                          {n.draw_on_liquidity && <p><span className="text-muted-foreground">Draw:</span> {n.draw_on_liquidity}</p>}
+                          {n.london_expectations && <p><span className="text-muted-foreground">London:</span> {n.london_expectations}</p>}
+                          {n.newyork_expectations && <p><span className="text-muted-foreground">NY:</span> {n.newyork_expectations}</p>}
+                          {n.htf_narrative && <p><span className="text-muted-foreground">Narrative:</span> {n.htf_narrative}</p>}
+                          <Button size="sm" variant="outline" className="mt-2" onClick={() => handleEditDaily(n)}>Edit</Button>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
         </TabsContent>
 
         {/* ─── Weekly Tab ─── */}
-        <TabsContent value="weekly" className="mt-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-muted-foreground">All Weekly Reviews</h2>
-            <Button size="sm" variant="outline" className="gap-1" onClick={() => { setEditingWeekly(null); setWeeklyFormOpen(true); }}>
-              <Plus className="h-3.5 w-3.5" /> Add Review
-            </Button>
+        <TabsContent value="weekly" className="mt-4 space-y-6">
+          {/* Form always at top */}
+          <div ref={formRef}>
+            <WeeklyReviewForm
+              narrative={editingWeekly}
+              isEditing={!!editingWeekly}
+              onSaved={() => setEditingWeekly(null)}
+              onCancel={() => setEditingWeekly(null)}
+            />
           </div>
 
-          {weeklyLoading ? (
-            <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
-          ) : !weeklyNarratives || weeklyNarratives.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-16 text-center">
-              <p className="text-muted-foreground">No weekly reviews yet.</p>
-              <Button className="mt-4 gap-2" onClick={() => { setEditingWeekly(null); setWeeklyFormOpen(true); }}>
-                <Plus className="h-4 w-4" /> Create Your First Review
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {weeklyNarratives.map((n: any) => (
-                <Card key={n.id} className="border-border">
-                  <CardContent className="p-3">
-                    <button onClick={() => setExpandedWeekly(expandedWeekly === n.id ? null : n.id)} className="flex w-full items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <span className="text-sm font-semibold tabular-nums">Week of {n.week_start}</span>
-                        {n.dominant_emotion && (
-                          <Badge variant="outline" className="text-[10px] capitalize">{n.dominant_emotion}</Badge>
-                        )}
-                      </div>
-                      {expandedWeekly === n.id ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
-                    </button>
-                    {expandedWeekly === n.id && (
-                      <div className="mt-3 space-y-2 border-t border-border pt-3 text-sm">
-                        {n.htf_story && <p><span className="text-muted-foreground">HTF Story:</span> {n.htf_story}</p>}
-                        {n.best_trade_notes && <p><span className="text-muted-foreground">Best:</span> {n.best_trade_notes}</p>}
-                        {n.worst_trade_notes && <p><span className="text-muted-foreground">Worst:</span> {n.worst_trade_notes}</p>}
-                        {n.improvement_1 && <p><span className="text-muted-foreground">Improvement 1:</span> {n.improvement_1}</p>}
-                        <Button size="sm" variant="outline" className="mt-2" onClick={() => openWeeklyEdit(n)}>Edit</Button>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
+          {/* History */}
+          <div className="space-y-3">
+            <h2 className="text-sm font-semibold text-muted-foreground">All Weekly Reviews</h2>
+            {weeklyLoading ? (
+              <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+            ) : !weeklyNarratives || weeklyNarratives.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-10 text-center">
+                <p className="text-muted-foreground">No weekly reviews yet. Use the form above to create your first one.</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {weeklyNarratives.map((n: any) => (
+                  <Card key={n.id} className="border-border">
+                    <CardContent className="p-3">
+                      <button onClick={() => setExpandedWeekly(expandedWeekly === n.id ? null : n.id)} className="flex w-full items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <span className="text-sm font-semibold tabular-nums">Week of {n.week_start}</span>
+                          {n.dominant_emotion && (
+                            <Badge variant="outline" className="text-[10px] capitalize">{n.dominant_emotion}</Badge>
+                          )}
+                        </div>
+                        {expandedWeekly === n.id ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+                      </button>
+                      {expandedWeekly === n.id && (
+                        <div className="mt-3 space-y-2 border-t border-border pt-3 text-sm">
+                          {n.htf_story && <p><span className="text-muted-foreground">HTF Story:</span> {n.htf_story}</p>}
+                          {n.best_trade_notes && <p><span className="text-muted-foreground">Best:</span> {n.best_trade_notes}</p>}
+                          {n.worst_trade_notes && <p><span className="text-muted-foreground">Worst:</span> {n.worst_trade_notes}</p>}
+                          {n.improvement_1 && <p><span className="text-muted-foreground">Improvement 1:</span> {n.improvement_1}</p>}
+                          <Button size="sm" variant="outline" className="mt-2" onClick={() => handleEditWeekly(n)}>Edit</Button>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
         </TabsContent>
       </Tabs>
-
-      {/* Daily Narrative Form Dialog */}
-      <Dialog open={dailyFormOpen} onOpenChange={setDailyFormOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{editingNarrative ? "Edit Daily Narrative" : "Build Daily Narrative"}</DialogTitle>
-          </DialogHeader>
-          <DailyNarrativeForm narrative={editingNarrative} onSaved={refetchDaily} onClose={() => setDailyFormOpen(false)} />
-        </DialogContent>
-      </Dialog>
-
-      {/* Weekly Review Form Dialog */}
-      <Dialog open={weeklyFormOpen} onOpenChange={setWeeklyFormOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{editingWeekly ? "Edit Weekly Review" : "New Weekly Review"}</DialogTitle>
-          </DialogHeader>
-          <WeeklyReviewForm narrative={editingWeekly} onSaved={refetchWeekly} onClose={() => setWeeklyFormOpen(false)} />
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

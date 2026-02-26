@@ -4,16 +4,19 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Loader2, EyeOff } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { TradeEditModal } from "@/components/journal/TradeEditModal";
 
 export default function Journal() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [showMissedOnly, setShowMissedOnly] = useState(false);
+  const [editingTrade, setEditingTrade] = useState<any>(null);
 
   const { data: trades, isLoading } = useQuery({
     queryKey: ["trades", user?.id],
@@ -74,13 +77,25 @@ export default function Journal() {
         </div>
       ) : filteredTrades.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-16 text-center">
-          <p className="text-muted-foreground">{showMissedOnly ? "No missed trades recorded." : "No trades recorded yet."}</p>
-          <p className="mt-1 text-sm text-muted-foreground">Start logging your trades to build your journal.</p>
-          {!showMissedOnly && (
-            <Button className="mt-4 gap-2" onClick={() => navigate("/journal/new")}>
-              <Plus className="h-4 w-4" />
-              Add First Trade
-            </Button>
+          {showMissedOnly ? (
+            <>
+              <p className="max-w-xs text-sm text-muted-foreground">
+                Setups you saw but didn't take live here. Tracking them reveals hesitation patterns over time.
+              </p>
+              <Button className="mt-4 gap-2" onClick={() => navigate("/journal/missed")}>
+                <Plus className="h-4 w-4" />
+                Log a Missed Trade
+              </Button>
+            </>
+          ) : (
+            <>
+              <p className="text-muted-foreground">No trades recorded yet.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Start logging your trades to build your journal.</p>
+              <Button className="mt-4 gap-2" onClick={() => navigate("/journal/new")}>
+                <Plus className="h-4 w-4" />
+                Add First Trade
+              </Button>
+            </>
           )}
         </div>
       ) : (
@@ -92,7 +107,10 @@ export default function Journal() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: Math.min(i * 0.03, 0.3), duration: 0.2 }}
             >
-              <Card className={cn("border-border transition-all hover:scale-[1.005]", trade.is_missed && "opacity-60")}>
+              <Card
+                className={cn("border-border transition-all hover:scale-[1.005] cursor-pointer", trade.is_missed && "opacity-60")}
+                onClick={() => !trade.is_missed && setEditingTrade(trade)}
+              >
                 <CardContent className="flex items-center justify-between p-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
@@ -157,6 +175,17 @@ export default function Journal() {
       >
         <Plus className="h-6 w-6" />
       </Button>
+
+      {/* Trade Edit Modal */}
+      <TradeEditModal
+        trade={editingTrade}
+        open={!!editingTrade}
+        onOpenChange={(open) => !open && setEditingTrade(null)}
+        onSaved={() => {
+          queryClient.invalidateQueries({ queryKey: ["trades"] });
+          setEditingTrade(null);
+        }}
+      />
     </div>
   );
 }
