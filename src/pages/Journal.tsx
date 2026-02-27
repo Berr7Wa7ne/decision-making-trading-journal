@@ -11,12 +11,37 @@ import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { TradeEditModal } from "@/components/journal/TradeEditModal";
 
+const PAGE_SIZE = 20;
+
 export default function Journal() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [showMissedOnly, setShowMissedOnly] = useState(false);
   const [editingTrade, setEditingTrade] = useState<any>(null);
+  const [allLimit, setAllLimit] = useState(PAGE_SIZE);
+  const [missedLimit, setMissedLimit] = useState(PAGE_SIZE);
+
+  // Fetch all trades count
+  const { data: allCount } = useQuery({
+    queryKey: ["trades-count-all", user?.id],
+    queryFn: async () => {
+      const { count, error } = await supabase.from("trades").select("*", { count: "exact", head: true });
+      if (error) throw error;
+      return count || 0;
+    },
+    enabled: !!user,
+  });
+
+  const { data: missedCount } = useQuery({
+    queryKey: ["trades-count-missed", user?.id],
+    queryFn: async () => {
+      const { count, error } = await supabase.from("trades").select("*", { count: "exact", head: true }).eq("is_missed", true);
+      if (error) throw error;
+      return count || 0;
+    },
+    enabled: !!user,
+  });
 
   const { data: trades, isLoading } = useQuery({
     queryKey: ["trades", user?.id],
@@ -32,14 +57,29 @@ export default function Journal() {
     enabled: !!user,
   });
 
-  const filteredTrades = showMissedOnly
-    ? (trades || []).filter((t: any) => t.is_missed)
-    : trades || [];
+  const allTrades = trades || [];
+  const missedTrades = allTrades.filter((t: any) => t.is_missed);
+  const displayedAll = allTrades.slice(0, allLimit);
+  const displayedMissed = missedTrades.slice(0, missedLimit);
+
+  const currentTrades = showMissedOnly ? displayedMissed : displayedAll;
+  const currentTotal = showMissedOnly ? (missedCount || missedTrades.length) : (allCount || allTrades.length);
+  const currentShowing = showMissedOnly ? displayedMissed.length : displayedAll.length;
+  const currentLimit = showMissedOnly ? missedLimit : allLimit;
+  const hasMore = currentShowing < (showMissedOnly ? missedTrades.length : allTrades.length);
 
   const narrativeStrengthDot = (strength: string | null) => {
     if (!strength) return null;
     const color = strength === "strong" ? "bg-profit" : strength === "moderate" ? "bg-warning" : "bg-loss";
     return <span className={cn("inline-block h-2 w-2 rounded-full", color)} title={`Narrative: ${strength}`} />;
+  };
+
+  const handleCardClick = (trade: any) => {
+    if (trade.is_missed) {
+      navigate("/journal/missed/edit", { state: { trade } });
+    } else {
+      setEditingTrade(trade);
+    }
   };
 
   return (
@@ -75,7 +115,7 @@ export default function Journal() {
         <div className="flex justify-center py-16">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
-      ) : filteredTrades.length === 0 ? (
+      ) : currentTrades.length === 0 && currentTotal === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-16 text-center">
           {showMissedOnly ? (
             <>
@@ -99,79 +139,103 @@ export default function Journal() {
           )}
         </div>
       ) : (
-        <div className="space-y-2">
-          {filteredTrades.map((trade: any, i: number) => (
-            <motion.div
-              key={trade.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: Math.min(i * 0.03, 0.3), duration: 0.2 }}
-            >
-              <Card
-                className={cn("border-border transition-all hover:scale-[1.005] cursor-pointer", trade.is_missed && "opacity-60")}
-                onClick={() => !trade.is_missed && setEditingTrade(trade)}
+        <div className="space-y-3">
+          {/* Count indicator */}
+          {currentTotal > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Showing {currentShowing} of {currentTotal} {showMissedOnly ? "missed trades" : "trades"}
+            </p>
+          )}
+
+          <div className="space-y-2">
+            {currentTrades.map((trade: any, i: number) => (
+              <motion.div
+                key={trade.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: Math.min(i * 0.03, 0.3), duration: 0.2 }}
               >
-                <CardContent className="flex items-center justify-between p-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold">{trade.pair}</span>
-                      {trade.is_missed ? (
-                        <Badge variant="outline" className="gap-1 text-xs text-muted-foreground">
-                          <EyeOff className="h-3 w-3" />
-                          Missed
-                        </Badge>
-                      ) : (
-                        <Badge className={cn("text-xs", trade.direction === "buy" ? "bg-profit text-profit-foreground" : "bg-loss text-loss-foreground")}>
-                          {trade.direction?.toUpperCase()}
-                        </Badge>
-                      )}
-                      {trade.valid_setup !== null && !trade.is_missed && (
-                        <Badge variant={trade.valid_setup ? "default" : "outline"} className="text-xs">
-                          {trade.valid_setup ? "Valid" : "Invalid"}
-                        </Badge>
-                      )}
-                      {narrativeStrengthDot(trade.narrative_strength)}
+                <Card
+                  className={cn("border-border transition-all hover:scale-[1.005] cursor-pointer", trade.is_missed && "opacity-60")}
+                  onClick={() => handleCardClick(trade)}
+                >
+                  <CardContent className="flex items-center justify-between p-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold">{trade.pair}</span>
+                        {trade.is_missed ? (
+                          <Badge variant="outline" className="gap-1 text-xs text-muted-foreground">
+                            <EyeOff className="h-3 w-3" />
+                            Missed
+                          </Badge>
+                        ) : (
+                          <Badge className={cn("text-xs", trade.direction === "buy" ? "bg-profit text-profit-foreground" : "bg-loss text-loss-foreground")}>
+                            {trade.direction?.toUpperCase()}
+                          </Badge>
+                        )}
+                        {trade.valid_setup !== null && !trade.is_missed && (
+                          <Badge variant={trade.valid_setup ? "default" : "outline"} className="text-xs">
+                            {trade.valid_setup ? "Valid" : "Invalid"}
+                          </Badge>
+                        )}
+                        {narrativeStrengthDot(trade.narrative_strength)}
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>{trade.session}</span>
+                        <span>·</span>
+                        <span>{trade.strategy}</span>
+                        <span>·</span>
+                        <span>{trade.trade_date}</span>
+                        {trade.is_missed && trade.missed_reason && (
+                          <>
+                            <span>·</span>
+                            <span className="capitalize">{trade.missed_reason}</span>
+                          </>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span>{trade.session}</span>
-                      <span>·</span>
-                      <span>{trade.strategy}</span>
-                      <span>·</span>
-                      <span>{trade.trade_date}</span>
-                      {trade.is_missed && trade.missed_reason && (
-                        <>
-                          <span>·</span>
-                          <span className="capitalize">{trade.missed_reason}</span>
-                        </>
+                    <div className="text-right">
+                      {!trade.is_missed && trade.result_r !== null && (
+                        <span className={cn("text-lg font-bold tabular-nums", trade.result_r >= 0 ? "text-profit" : "text-loss")}>
+                          {trade.result_r > 0 ? "+" : ""}{trade.result_r}R
+                        </span>
+                      )}
+                      {!trade.is_missed && trade.pnl !== null && (
+                        <p className={cn("text-xs tabular-nums", trade.pnl >= 0 ? "text-profit" : "text-loss")}>
+                          {trade.pnl >= 0 ? "+" : ""}${trade.pnl}
+                        </p>
+                      )}
+                      {trade.is_missed && trade.missed_outcome && (
+                        <span className="text-xs text-muted-foreground capitalize">{trade.missed_outcome}</span>
                       )}
                     </div>
-                  </div>
-                  <div className="text-right">
-                    {!trade.is_missed && trade.result_r !== null && (
-                      <span className={cn("text-lg font-bold tabular-nums", trade.result_r >= 0 ? "text-profit" : "text-loss")}>
-                        {trade.result_r > 0 ? "+" : ""}{trade.result_r}R
-                      </span>
-                    )}
-                    {!trade.is_missed && trade.pnl !== null && (
-                      <p className={cn("text-xs tabular-nums", trade.pnl >= 0 ? "text-profit" : "text-loss")}>
-                        {trade.pnl >= 0 ? "+" : ""}${trade.pnl}
-                      </p>
-                    )}
-                    {trade.is_missed && trade.missed_outcome && (
-                      <span className="text-xs text-muted-foreground capitalize">{trade.missed_outcome}</span>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+
+          {/* Load More / End state */}
+          {hasMore ? (
+            <div className="flex justify-center pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => showMissedOnly ? setMissedLimit(l => l + PAGE_SIZE) : setAllLimit(l => l + PAGE_SIZE)}
+              >
+                Load More
+              </Button>
+            </div>
+          ) : currentTotal > PAGE_SIZE ? (
+            <p className="text-center text-xs text-muted-foreground pt-2">You've reached the beginning</p>
+          ) : null}
         </div>
       )}
 
       <Button
         size="icon"
         className="fixed bottom-20 right-4 z-40 h-14 w-14 rounded-full shadow-lg glow-primary md:bottom-6"
-        onClick={() => navigate("/journal/new")}
+        onClick={() => navigate(showMissedOnly ? "/journal/missed" : "/journal/new")}
       >
         <Plus className="h-6 w-6" />
       </Button>

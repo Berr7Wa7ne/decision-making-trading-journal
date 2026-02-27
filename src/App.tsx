@@ -9,6 +9,7 @@ import Dashboard from "./pages/Dashboard";
 import Journal from "./pages/Journal";
 import NewTrade from "./pages/NewTrade";
 import MissedTrade from "./pages/MissedTrade";
+import EditMissedTrade from "./pages/EditMissedTrade";
 import Narrative from "./pages/Narrative";
 import Analytics from "./pages/Analytics";
 import SettingsPage from "./pages/SettingsPage";
@@ -35,6 +36,7 @@ const App = () => (
               <Route path="/journal" element={<Journal />} />
               <Route path="/journal/new" element={<NewTrade />} />
               <Route path="/journal/missed" element={<MissedTrade />} />
+              <Route path="/journal/missed/edit" element={<EditMissedTrade />} />
               <Route path="/narrative" element={<Narrative />} />
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/settings" element={<SettingsPage />} />

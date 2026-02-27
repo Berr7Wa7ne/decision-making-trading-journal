@@ -12,7 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
-import { Loader2, Star, ChevronDown, ChevronUp, AlertTriangle, X } from "lucide-react";
+import { Loader2, Star, ChevronDown, ChevronUp, AlertTriangle } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
 const biasOptions = [
@@ -24,6 +24,8 @@ const htfTimeframes = ["Monthly", "Weekly", "Daily", "4H"];
 const purgeTimeOptions = ["London Open", "NY Open", "London Close", "Asian", "Other"];
 const rangeOptions = ["Tight", "Normal", "Expanded"];
 const manipulationOptions = ["Upward sweep", "Downward sweep", "Uncertain"];
+
+const PAGE_SIZE = 20;
 
 function PillSelect({ options, value, onChange }: { options: string[]; value: string; onChange: (v: string) => void }) {
   return (
@@ -304,12 +306,19 @@ export default function Narrative() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const defaultTab = searchParams.get("tab") || "daily";
+  const shouldScrollToHistory = searchParams.get("scroll") === "history";
   const [editingNarrative, setEditingNarrative] = useState<any>(null);
   const [editingWeekly, setEditingWeekly] = useState<any>(null);
   const [expandedDaily, setExpandedDaily] = useState<string | null>(null);
   const [expandedWeekly, setExpandedWeekly] = useState<string | null>(null);
   const [weeklyBannerDismissed, setWeeklyBannerDismissed] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
+  const dailyHistoryRef = useRef<HTMLDivElement>(null);
+  const weeklyHistoryRef = useRef<HTMLDivElement>(null);
+
+  // Load More state
+  const [dailyLimit, setDailyLimit] = useState(PAGE_SIZE);
+  const [weeklyLimit, setWeeklyLimit] = useState(PAGE_SIZE);
 
   const { data: dailyNarratives, isLoading: dailyLoading } = useQuery({
     queryKey: ["daily-narratives", user?.id],
@@ -317,6 +326,16 @@ export default function Narrative() {
       const { data, error } = await supabase.from("daily_narratives").select("*").order("narrative_date", { ascending: false });
       if (error) throw error;
       return data;
+    },
+    enabled: !!user,
+  });
+
+  const { data: dailyCount } = useQuery({
+    queryKey: ["daily-narratives-count", user?.id],
+    queryFn: async () => {
+      const { count, error } = await supabase.from("daily_narratives").select("*", { count: "exact", head: true });
+      if (error) throw error;
+      return count || 0;
     },
     enabled: !!user,
   });
@@ -331,11 +350,35 @@ export default function Narrative() {
     enabled: !!user,
   });
 
+  const { data: weeklyCount } = useQuery({
+    queryKey: ["weekly-narratives-count", user?.id],
+    queryFn: async () => {
+      const { count, error } = await supabase.from("weekly_narratives").select("*", { count: "exact", head: true });
+      if (error) throw error;
+      return count || 0;
+    },
+    enabled: !!user,
+  });
+
+  // Scroll to history section when navigating from logbook
+  useEffect(() => {
+    if (shouldScrollToHistory) {
+      const timeout = setTimeout(() => {
+        if (activeTab === "daily" && dailyHistoryRef.current) {
+          dailyHistoryRef.current.scrollIntoView({ behavior: "smooth" });
+        } else if (activeTab === "weekly" && weeklyHistoryRef.current) {
+          weeklyHistoryRef.current.scrollIntoView({ behavior: "smooth" });
+        }
+      }, 300);
+      return () => clearTimeout(timeout);
+    }
+  }, [shouldScrollToHistory]);
+
   // Check Monday weekly review nudge
   const isMonday = new Date().getDay() === 1;
   const lastWeekStart = (() => {
     const d = new Date();
-    d.setDate(d.getDate() - d.getDay() - 6); // Previous Monday
+    d.setDate(d.getDate() - d.getDay() - 6);
     return d.toISOString().split("T")[0];
   })();
   const hasLastWeekReview = weeklyNarratives?.some((n: any) => n.week_start === lastWeekStart);
@@ -356,6 +399,13 @@ export default function Narrative() {
   };
 
   const [activeTab, setActiveTab] = useState(defaultTab);
+
+  const displayedDaily = (dailyNarratives || []).slice(0, dailyLimit);
+  const displayedWeekly = (weeklyNarratives || []).slice(0, weeklyLimit);
+  const dailyTotal = dailyCount || (dailyNarratives?.length || 0);
+  const weeklyTotal = weeklyCount || (weeklyNarratives?.length || 0);
+  const hasDailyMore = displayedDaily.length < (dailyNarratives?.length || 0);
+  const hasWeeklyMore = displayedWeekly.length < (weeklyNarratives?.length || 0);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-6">
@@ -398,8 +448,13 @@ export default function Narrative() {
           </div>
 
           {/* History */}
-          <div className="space-y-3">
-            <h2 className="text-sm font-semibold text-muted-foreground">All Daily Narratives</h2>
+          <div ref={dailyHistoryRef} className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-muted-foreground">All Daily Narratives</h2>
+              {dailyTotal > 0 && (
+                <p className="text-xs text-muted-foreground">Showing {displayedDaily.length} of {dailyTotal} narratives</p>
+              )}
+            </div>
             {dailyLoading ? (
               <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
             ) : !dailyNarratives || dailyNarratives.length === 0 ? (
@@ -408,7 +463,7 @@ export default function Narrative() {
               </div>
             ) : (
               <div className="space-y-2">
-                {dailyNarratives.map((n: any) => (
+                {displayedDaily.map((n: any) => (
                   <Card key={n.id} className="border-border">
                     <CardContent className="p-3">
                       <button onClick={() => setExpandedDaily(expandedDaily === n.id ? null : n.id)} className="flex w-full items-center justify-between">
@@ -450,6 +505,15 @@ export default function Narrative() {
                     </CardContent>
                   </Card>
                 ))}
+
+                {/* Load More / End state */}
+                {hasDailyMore ? (
+                  <div className="flex justify-center pt-2">
+                    <Button variant="outline" size="sm" onClick={() => setDailyLimit(l => l + PAGE_SIZE)}>Load More</Button>
+                  </div>
+                ) : dailyTotal > PAGE_SIZE ? (
+                  <p className="text-center text-xs text-muted-foreground pt-2">You've reached the beginning</p>
+                ) : null}
               </div>
             )}
           </div>
@@ -468,8 +532,13 @@ export default function Narrative() {
           </div>
 
           {/* History */}
-          <div className="space-y-3">
-            <h2 className="text-sm font-semibold text-muted-foreground">All Weekly Reviews</h2>
+          <div ref={weeklyHistoryRef} className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-muted-foreground">All Weekly Reviews</h2>
+              {weeklyTotal > 0 && (
+                <p className="text-xs text-muted-foreground">Showing {displayedWeekly.length} of {weeklyTotal} reviews</p>
+              )}
+            </div>
             {weeklyLoading ? (
               <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
             ) : !weeklyNarratives || weeklyNarratives.length === 0 ? (
@@ -478,7 +547,7 @@ export default function Narrative() {
               </div>
             ) : (
               <div className="space-y-2">
-                {weeklyNarratives.map((n: any) => (
+                {displayedWeekly.map((n: any) => (
                   <Card key={n.id} className="border-border">
                     <CardContent className="p-3">
                       <button onClick={() => setExpandedWeekly(expandedWeekly === n.id ? null : n.id)} className="flex w-full items-center justify-between">
@@ -502,6 +571,15 @@ export default function Narrative() {
                     </CardContent>
                   </Card>
                 ))}
+
+                {/* Load More / End state */}
+                {hasWeeklyMore ? (
+                  <div className="flex justify-center pt-2">
+                    <Button variant="outline" size="sm" onClick={() => setWeeklyLimit(l => l + PAGE_SIZE)}>Load More</Button>
+                  </div>
+                ) : weeklyTotal > PAGE_SIZE ? (
+                  <p className="text-center text-xs text-muted-foreground pt-2">You've reached the beginning</p>
+                ) : null}
               </div>
             )}
           </div>
