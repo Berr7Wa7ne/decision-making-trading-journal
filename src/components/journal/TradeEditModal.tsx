@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
@@ -49,14 +49,16 @@ function tradeToFormData(trade: any): TradeFormData {
 
 export function TradeEditModal({ trade, open, onOpenChange, onSaved }: TradeEditModalProps) {
   const [step, setStep] = useState(0);
-  const [data, setData] = useState<TradeFormData>(trade ? tradeToFormData(trade) : {} as TradeFormData);
+  const [data, setData] = useState<TradeFormData>({} as TradeFormData);
   const [saving, setSaving] = useState(false);
 
-  // Reset form when trade changes
-  if (trade && data.pair === "" && trade.pair) {
-    setData(tradeToFormData(trade));
-    setStep(0);
-  }
+  // Reset form when trade changes or modal opens
+  useEffect(() => {
+    if (trade && open) {
+      setData(tradeToFormData(trade));
+      setStep(0);
+    }
+  }, [trade, open]);
 
   const handleSave = async () => {
     if (!trade) return;
@@ -107,7 +109,7 @@ export function TradeEditModal({ trade, open, onOpenChange, onSaved }: TradeEdit
         <DialogHeader>
           <DialogTitle>{formatModalTitle(trade)}</DialogTitle>
         </DialogHeader>
-        {trade && (
+        {trade && data.pair && (
           <div className="space-y-4">
             <TradeFormContent data={data} setData={setData} step={step} setStep={setStep} />
             <div className="flex gap-3">

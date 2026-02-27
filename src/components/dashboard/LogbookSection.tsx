@@ -23,13 +23,13 @@ export function LogbookSection({ tradeCount, narrativeCount, weeklyCount }: Logb
       icon: ScrollText,
       label: "Daily Narratives",
       count: `${narrativeCount} narratives`,
-      route: "/narrative?tab=daily",
+      route: "/narrative?tab=daily&scroll=history",
     },
     {
       icon: CalendarDays,
       label: "Weekly Reviews",
       count: `${weeklyCount} reviews`,
-      route: "/narrative?tab=weekly",
+      route: "/narrative?tab=weekly&scroll=history",
     },
   ];
 
