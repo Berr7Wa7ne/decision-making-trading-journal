@@ -13,13 +13,60 @@ import EditMissedTrade from "./pages/EditMissedTrade";
 import Narrative from "./pages/Narrative";
 import Analytics from "./pages/Analytics";
 import SettingsPage from "./pages/SettingsPage";
-import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
+import Register from "./pages/auth/Register";
+import Login from "./pages/auth/Login";
+import VerifyOTP from "./pages/auth/VerifyOTP";
+import Onboarding from "./pages/auth/Onboarding";
+import ForgotPassword from "./pages/auth/ForgotPassword";
+import ResetEmailSent from "./pages/auth/ResetEmailSent";
+import ResetPassword from "./pages/auth/ResetPassword";
+import ResetSuccess from "./pages/auth/ResetSuccess";
+import { supabase } from "@/integrations/supabase/client";
+import { useQuery } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
 
 const queryClient = new QueryClient();
 
 function ProtectedRoutes() {
   return <AppLayout />;
+}
+
+function OnboardingGate({ children }: { children: React.ReactNode }) {
+  const { user, loading: authLoading } = useAuth();
+
+  const { data: profile, isLoading: profileLoading } = useQuery({
+    queryKey: ["profile", user?.id],
+    queryFn: async () => {
+      const { data } = await supabase.from("profiles").select("*").eq("user_id", user!.id).maybeSingle();
+      return data;
+    },
+    enabled: !!user,
+  });
+
+  if (authLoading || (user && profileLoading)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!user) return <Navigate to="/auth/login" replace />;
+
+  // Check onboarding
+  if (user && profile && !(profile as any).onboarding_complete) {
+    return <Navigate to="/auth/onboarding" replace />;
+  }
+
+  return <>{children}</>;
+}
+
+function AuthRedirect({ children }: { children: React.ReactNode }) {
+  const { session, loading } = useAuth();
+  if (loading) return null;
+  if (session) return <Navigate to="/" replace />;
+  return <>{children}</>;
 }
 
 const App = () => (
@@ -30,8 +77,20 @@ const App = () => (
       <BrowserRouter>
         <AuthProvider>
           <Routes>
-            <Route path="/auth" element={<AuthRedirect />} />
-            <Route element={<ProtectedRoutes />}>
+            {/* Auth routes */}
+            <Route path="/auth/register" element={<AuthRedirect><Register /></AuthRedirect>} />
+            <Route path="/auth/login" element={<AuthRedirect><Login /></AuthRedirect>} />
+            <Route path="/auth/verify" element={<VerifyOTP />} />
+            <Route path="/auth/onboarding" element={<Onboarding />} />
+            <Route path="/auth/forgot-password" element={<ForgotPassword />} />
+            <Route path="/auth/reset-email-sent" element={<ResetEmailSent />} />
+            <Route path="/auth/reset-password" element={<ResetPassword />} />
+            <Route path="/auth/reset-success" element={<ResetSuccess />} />
+            {/* Legacy /auth redirect */}
+            <Route path="/auth" element={<Navigate to="/auth/login" replace />} />
+
+            {/* Protected routes */}
+            <Route element={<OnboardingGate><ProtectedRoutes /></OnboardingGate>}>
               <Route path="/" element={<Dashboard />} />
               <Route path="/journal" element={<Journal />} />
               <Route path="/journal/new" element={<NewTrade />} />
@@ -48,12 +107,5 @@ const App = () => (
     </TooltipProvider>
   </QueryClientProvider>
 );
-
-function AuthRedirect() {
-  const { session, loading } = useAuth();
-  if (loading) return null;
-  if (session) return <Navigate to="/" replace />;
-  return <Auth />;
-}
 
 export default App;
