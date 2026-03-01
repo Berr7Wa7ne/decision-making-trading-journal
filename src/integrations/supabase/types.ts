@@ -134,45 +134,66 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          daily_reminder_enabled: boolean
+          daily_reminder_time: string | null
           default_account_size: number
           default_risk_percent: number
           experience_level: string | null
           full_name: string | null
           id: string
           metric_card_order: string[] | null
+          onboarding_complete: boolean
           preferred_currency: string | null
           preferred_pairs: string[] | null
           timezone: string | null
           updated_at: string
           user_id: string
+          weekly_reminder_day: string | null
+          weekly_reminder_enabled: boolean
+          weekly_reminder_time: string | null
+          welcome_banner_dismissed: boolean
         }
         Insert: {
           created_at?: string
+          daily_reminder_enabled?: boolean
+          daily_reminder_time?: string | null
           default_account_size?: number
           default_risk_percent?: number
           experience_level?: string | null
           full_name?: string | null
           id?: string
           metric_card_order?: string[] | null
+          onboarding_complete?: boolean
           preferred_currency?: string | null
           preferred_pairs?: string[] | null
           timezone?: string | null
           updated_at?: string
           user_id: string
+          weekly_reminder_day?: string | null
+          weekly_reminder_enabled?: boolean
+          weekly_reminder_time?: string | null
+          welcome_banner_dismissed?: boolean
         }
         Update: {
           created_at?: string
+          daily_reminder_enabled?: boolean
+          daily_reminder_time?: string | null
           default_account_size?: number
           default_risk_percent?: number
           experience_level?: string | null
           full_name?: string | null
           id?: string
           metric_card_order?: string[] | null
+          onboarding_complete?: boolean
           preferred_currency?: string | null
           preferred_pairs?: string[] | null
           timezone?: string | null
           updated_at?: string
           user_id?: string
+          weekly_reminder_day?: string | null
+          weekly_reminder_enabled?: boolean
+          weekly_reminder_time?: string | null
+          welcome_banner_dismissed?: boolean
         }
         Relationships: []
       }

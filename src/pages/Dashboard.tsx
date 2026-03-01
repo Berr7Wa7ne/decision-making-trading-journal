@@ -10,6 +10,7 @@ import { TodaySession } from "@/components/dashboard/TodaySession";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { LogbookSection } from "@/components/dashboard/LogbookSection";
 import { ChecklistSheet } from "@/components/dashboard/ChecklistSheet";
+import { WelcomeBanner } from "@/components/dashboard/WelcomeBanner";
 
 function computeMetrics(trades: any[]) {
   if (!trades || trades.length === 0) {
@@ -155,6 +156,9 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-6">
+      {/* Welcome Banner */}
+      <WelcomeBanner />
+
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-sm text-muted-foreground">Your trading cockpit</p>
