@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -23,6 +24,7 @@ const currencies = ["USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF"];
 export default function Onboarding() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [timezone, setTimezone] = useState("UTC");
   const [experience, setExperience] = useState("Beginner");
   const [currency, setCurrency] = useState("USD");
@@ -31,13 +33,23 @@ export default function Onboarding() {
   const handleSave = async () => {
     if (!user) return;
     setSaving(true);
-    await supabase.from("profiles").update({
+
+    const { error } = await supabase.from("profiles").update({
       timezone,
       experience_level: experience,
       preferred_currency: currency,
       onboarding_complete: true,
     } as any).eq("user_id", user.id);
-    setSaving(false);
+
+    if (error) {
+      setSaving(false);
+      return;
+    }
+
+    // Invalidate and wait for refetch so OnboardingGate reads fresh server data
+    await queryClient.invalidateQueries({ queryKey: ["profile", user.id] });
+    await queryClient.refetchQueries({ queryKey: ["profile", user.id] });
+
     navigate("/", { replace: true });
   };
 

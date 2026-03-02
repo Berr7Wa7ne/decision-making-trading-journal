@@ -9,20 +9,32 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
-function getSessionInfo(): { session: string; dateStr: string } {
+function getSessionInfo(): { session: string; dateStr: string; isWeekend: boolean } {
   const now = new Date();
+  const utcDay = now.getUTCDay(); // 0=Sun, 5=Fri, 6=Sat
   const utcH = now.getUTCHours();
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const dateStr = `${days[now.getDay()]} ${now.getDate()} ${months[now.getMonth()]}`;
+
+  // Weekend: Friday 22:00 UTC through Sunday 22:00 UTC
+  const isWeekend =
+    (utcDay === 5 && utcH >= 22) ||
+    utcDay === 6 ||
+    (utcDay === 0 && utcH < 22);
+
+  if (isWeekend) {
+    return { session: "Weekend · Rest & Review", dateStr, isWeekend: true };
+  }
 
   let session = "Off Market";
   if (utcH >= 0 && utcH < 8) session = "Asian";
   if (utcH >= 8 && utcH < 16) session = "London";
   if (utcH >= 13 && utcH < 21) session = "New York";
 
-  return { session, dateStr };
+  return { session, dateStr, isWeekend: false };
 }
 
 function getInitials(name?: string | null): string {
@@ -61,8 +73,15 @@ export function TopBar() {
     <header className="flex h-12 items-center justify-between border-b border-border bg-card px-4 md:px-6">
       {/* Session pill */}
       <div className="flex items-center gap-2">
-        <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-foreground">
-          {info.session} · {info.dateStr}
+        <span
+          className={cn(
+            "rounded-full px-3 py-1 text-xs font-medium",
+            info.isWeekend
+              ? "bg-amber-500/15 text-amber-400 animate-[pulse_3s_cubic-bezier(0.4,0,0.6,1)_infinite]"
+              : "bg-muted text-foreground"
+          )}
+        >
+          {info.isWeekend ? info.session : `${info.session} · ${info.dateStr}`}
         </span>
       </div>
 
