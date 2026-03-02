@@ -44,6 +44,7 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
     enabled: !!user,
   });
 
+  // Show spinner while auth or profile is loading — never redirect before confirmed data
   if (authLoading || (user && profileLoading)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
@@ -54,8 +55,8 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
 
   if (!user) return <Navigate to="/auth/login" replace />;
 
-  // Check onboarding
-  if (user && profile && !(profile as any).onboarding_complete) {
+  // Profile loaded but null (not created yet) or onboarding not complete → redirect to onboarding
+  if (!profile || !(profile as any).onboarding_complete) {
     return <Navigate to="/auth/onboarding" replace />;
   }
 
