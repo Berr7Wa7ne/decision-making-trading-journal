@@ -38,7 +38,6 @@ DeQuality is a mobile-first Progressive Web App for discretionary forex and inde
 | lucide-react | ^0.462.0 | Icon library. Used across all screens for UI icons. |
 | next-themes | ^0.3.0 | Theme provider for dark/light mode toggle. Currently defaults to dark. |
 | @lottiefiles/dotlottie-react | ^0.18.3 | Lottie animation player for auth status screen icons (envelope, lock, shield). |
-| lovable-tagger | ^1.1.13 | Dev-only component tagging for Lovable editor integration. |
 | @vitejs/plugin-react-swc | ^3.11.0 | Vite plugin using SWC for fast React JSX transformation. |
 | vitest | ^3.2.4 | Test runner configured with jsdom environment. |
 | @testing-library/react | ^16.0.0 | React component testing utilities. |
