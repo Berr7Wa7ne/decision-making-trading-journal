@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +8,6 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { TrendingUp, Loader2, Eye, EyeOff, Check } from "lucide-react";
 import { CandlestickBackground } from "@/components/auth/CandlestickBackground";
 import { PasswordStrengthBar, getPasswordStrength } from "@/components/auth/PasswordStrength";
-import { useNavigate } from "react-router-dom";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -40,10 +40,7 @@ export default function Register() {
     const { error } = await supabase.auth.signUp({
       email,
       password,
-      options: {
-        emailRedirectTo: window.location.origin,
-        data: { full_name: fullName },
-      },
+      options: { emailRedirectTo: window.location.origin },
     });
 
     if (error) {
@@ -56,9 +53,13 @@ export default function Register() {
       return;
     }
 
-    // Update profile with full_name after signup
-    // The trigger creates the profile, we update it
+    // Store fullName in sessionStorage so Onboarding can read it
+    // even if location.state gets lost during OTP verification
+    sessionStorage.setItem("dq_pending_full_name", fullName.trim());
+    console.log("[Register] ✅ stored fullName in sessionStorage:", fullName.trim());
+
     setSuccess(true);
+
     setTimeout(() => {
       navigate("/auth/verify", { state: { email, fullName } });
     }, 800);
@@ -75,7 +76,6 @@ export default function Register() {
           <h1 className="text-xl font-bold">DeQuality</h1>
           <p className="mt-1 text-sm text-muted-foreground">Trade with a plan. Journal with purpose.</p>
         </div>
-
         <Card className="border-border">
           <CardHeader className="pb-2 text-center">
             <h2 className="text-lg font-semibold">Create your account</h2>
@@ -84,51 +84,82 @@ export default function Register() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="fullName" className="text-xs">Full Name</Label>
-                <Input id="fullName" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="John Doe" />
+                <Input
+                  id="fullName"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="John Doe"
+                />
                 {errors.fullName && <p className="text-xs text-loss">{errors.fullName}</p>}
               </div>
-
               <div className="space-y-1.5">
                 <Label htmlFor="email" className="text-xs">Email</Label>
-                <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+                <Input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                />
                 {errors.email && <p className="text-xs text-loss">{errors.email}</p>}
               </div>
-
               <div className="space-y-1.5">
                 <Label htmlFor="password" className="text-xs">Password</Label>
                 <div className="relative">
-                  <Input id="password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
                 <PasswordStrengthBar password={password} />
                 {errors.password && <p className="text-xs text-loss">{errors.password}</p>}
               </div>
-
               <div className="space-y-1.5">
                 <Label htmlFor="confirmPassword" className="text-xs">Confirm Password</Label>
                 <div className="relative">
-                  <Input id="confirmPassword" type={showConfirm ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="••••••••" />
-                  <button type="button" onClick={() => setShowConfirm(!showConfirm)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  <Input
+                    id="confirmPassword"
+                    type={showConfirm ? "text" : "password"}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="••••••••"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirm(!showConfirm)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
                     {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
                 {errors.confirmPassword && <p className="text-xs text-loss">{errors.confirmPassword}</p>}
               </div>
-
               {errors.form && <p className="text-xs text-loss text-center">{errors.form}</p>}
-
               <Button type="submit" className="w-full h-11" disabled={loading || success}>
                 {loading && !success && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {success && <Check className="mr-2 h-4 w-4" />}
                 {success ? "Account Created" : "Create Account"}
               </Button>
             </form>
-
             <p className="mt-4 text-center text-sm text-muted-foreground">
               Already have an account?{" "}
-              <button type="button" onClick={() => navigate("/auth/login")} className="font-medium text-primary hover:underline">Sign in</button>
+              <button
+                type="button"
+                onClick={() => navigate("/auth/login")}
+                className="font-medium text-primary hover:underline"
+              >
+                Sign in
+              </button>
             </p>
           </CardContent>
         </Card>

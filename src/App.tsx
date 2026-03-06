@@ -25,6 +25,7 @@ import ResetSuccess from "./pages/auth/ResetSuccess";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
+import React from "react";
 
 const queryClient = new QueryClient();
 
@@ -38,11 +39,57 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
   const { data: profile, isLoading: profileLoading } = useQuery({
     queryKey: ["profile", user?.id],
     queryFn: async () => {
-      const { data } = await supabase.from("profiles").select("*").eq("user_id", user!.id).maybeSingle();
-      return data;
+      const { data } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("user_id", user!.id)
+        .maybeSingle();
+      // merge with existing cache so missing fields don't wipe out truthy values
+      const old = queryClient.getQueryData(["profile", user?.id]) as any;
+      const merged = { ...old, ...data };
+      console.log(
+        "[OnboardingGate] raw fetch from Supabase:",
+        JSON.stringify(data),
+        "| old cache:",
+        JSON.stringify(old),
+        "-> merged:",
+        JSON.stringify(merged),
+        "| welcome_banner_dismissed:",
+        (merged as any)?.welcome_banner_dismissed
+      );
+      return merged;
     },
     enabled: !!user,
+    staleTime: 30000, // treat profile as fresh for 30 seconds after any update
   });
+
+  // If we fetched the profile but full_name is missing, try to backfill it from the auth metadata.
+  React.useEffect(() => {
+    if (
+      user &&
+      profile &&
+      !(profile as any).full_name &&
+      (user.user_metadata as any)?.full_name
+    ) {
+      console.log(
+        "[OnboardingGate] backfilling full_name from metadata",
+        (user.user_metadata as any).full_name
+      );
+      supabase
+        .from("profiles")
+        .update({ full_name: (user.user_metadata as any).full_name } as any)
+        .eq("user_id", user.id)
+        .then(({ data, error }) => {
+          console.log("[OnboardingGate] full_name patch result:", data, "error:", error);
+          if (data) {
+            queryClient.setQueryData(["profile", user.id], (old: any) => ({
+              ...old,
+              full_name: (user.user_metadata as any).full_name,
+            }));
+          }
+        });
+    }
+  }, [user, profile, queryClient]);
 
   // Show spinner while auth or profile is loading — never redirect before confirmed data
   if (authLoading || (user && profileLoading)) {
@@ -55,10 +102,24 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
 
   if (!user) return <Navigate to="/auth/login" replace />;
 
-  // Profile loaded but null (not created yet) or onboarding not complete → redirect to onboarding
-  if (!profile || !(profile as any).onboarding_complete) {
+  // Log for debugging value read by gate
+  console.log("[OnboardingGate] profileLoading:", profileLoading, "profile:", profile, "onboarding_complete:", (profile as any)?.onboarding_complete);
+
+  // Determine onboarding_complete value explicitly
+  const onboardingComplete = (profile as any)?.onboarding_complete;
+
+  // Only redirect if we have a profile AND onboarding_complete is explicitly false
+  // If the field is undefined/missing, wait — do not redirect
+  if (!profile) {
     return <Navigate to="/auth/onboarding" replace />;
   }
+
+  if (onboardingComplete === false) {
+    return <Navigate to="/auth/onboarding" replace />;
+  }
+
+  // onboarding_complete is true OR the field is present but undefined
+  // In all other cases proceed to dashboard
 
   return <>{children}</>;
 }

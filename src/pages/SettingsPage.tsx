@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose } from "@/components/ui/dialog";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetClose } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,21 +34,18 @@ export default function SettingsPage() {
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
 
-  // Profile state
   const [fullName, setFullName] = useState("");
   const [timezone, setTimezone] = useState("UTC");
   const [experienceLevel, setExperienceLevel] = useState("Beginner");
   const [preferredCurrency, setPreferredCurrency] = useState("USD");
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Defaults state
   const [accountSize, setAccountSize] = useState("10000");
   const [riskPercent, setRiskPercent] = useState("1");
   const [preferredPairs, setPreferredPairs] = useState<string[]>([]);
   const [customPairInput, setCustomPairInput] = useState("");
   const [savingDefaults, setSavingDefaults] = useState(false);
 
-  // Notifications state
   const [dailyReminderEnabled, setDailyReminderEnabled] = useState(false);
   const [dailyReminderTime, setDailyReminderTime] = useState("07:00");
   const [weeklyReminderEnabled, setWeeklyReminderEnabled] = useState(false);
@@ -56,10 +53,8 @@ export default function SettingsPage() {
   const [weeklyReminderTime, setWeeklyReminderTime] = useState("17:00");
   const [savingNotifications, setSavingNotifications] = useState(false);
 
-  // Appearance
   const [darkMode, setDarkMode] = useState(true);
 
-  // Reset password
   const [resetOpen, setResetOpen] = useState(false);
   const [currentPw, setCurrentPw] = useState("");
   const [newPw, setNewPw] = useState("");
@@ -70,14 +65,21 @@ export default function SettingsPage() {
   const [pwError, setPwError] = useState("");
   const [savingPw, setSavingPw] = useState(false);
 
+  // IMPORTANT: same query key as TopBar, WelcomeBanner, OnboardingGate
+  // All components share one cache entry for the profile
   const { data: profile, isLoading } = useQuery({
     queryKey: ["profile", user?.id],
     queryFn: async () => {
-      const { data, error } = await supabase.from("profiles").select("*").eq("user_id", user!.id).maybeSingle();
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("user_id", user!.id)
+        .maybeSingle();
       if (error) throw error;
       return data;
     },
     enabled: !!user,
+    staleTime: 30000,
   });
 
   useEffect(() => {
@@ -101,43 +103,89 @@ export default function SettingsPage() {
   const handleSaveProfile = async () => {
     if (!user) return;
     setSavingProfile(true);
-    const { error } = await supabase.from("profiles").update({
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        full_name: fullName || null,
+        timezone,
+        experience_level: experienceLevel,
+        preferred_currency: preferredCurrency,
+      } as any)
+      .eq("user_id", user.id);
+
+    setSavingProfile(false);
+
+    if (error) {
+      toast.error("Failed to save profile");
+      return;
+    }
+
+    // Update cache immediately so TopBar avatar reflects new name without a refetch
+    queryClient.setQueryData(["profile", user.id], (old: any) => ({
+      ...old,
       full_name: fullName || null,
       timezone,
       experience_level: experienceLevel,
       preferred_currency: preferredCurrency,
-    } as any).eq("user_id", user.id);
-    setSavingProfile(false);
-    if (error) toast.error("Failed to save profile");
-    else { toast.success("Profile saved"); queryClient.invalidateQueries({ queryKey: ["profile"] }); }
+    }));
+
+    toast.success("Profile saved");
   };
 
   const handleSaveDefaults = async () => {
     if (!user) return;
     setSavingDefaults(true);
-    const { error } = await supabase.from("profiles").update({
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        default_account_size: parseFloat(accountSize) || 10000,
+        default_risk_percent: parseFloat(riskPercent) || 1,
+        preferred_pairs: preferredPairs,
+      } as any)
+      .eq("user_id", user.id);
+
+    setSavingDefaults(false);
+
+    if (error) {
+      toast.error("Failed to save defaults");
+      return;
+    }
+
+    queryClient.setQueryData(["profile", user.id], (old: any) => ({
+      ...old,
       default_account_size: parseFloat(accountSize) || 10000,
       default_risk_percent: parseFloat(riskPercent) || 1,
       preferred_pairs: preferredPairs,
-    } as any).eq("user_id", user.id);
-    setSavingDefaults(false);
-    if (error) toast.error("Failed to save defaults");
-    else { toast.success("Defaults saved"); queryClient.invalidateQueries({ queryKey: ["profile"] }); }
+    }));
+
+    toast.success("Defaults saved");
   };
 
   const handleSaveNotifications = async () => {
     if (!user) return;
     setSavingNotifications(true);
-    const { error } = await supabase.from("profiles").update({
-      daily_reminder_enabled: dailyReminderEnabled,
-      daily_reminder_time: dailyReminderTime + ":00",
-      weekly_reminder_enabled: weeklyReminderEnabled,
-      weekly_reminder_day: weeklyReminderDay,
-      weekly_reminder_time: weeklyReminderTime + ":00",
-    } as any).eq("user_id", user.id);
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        daily_reminder_enabled: dailyReminderEnabled,
+        daily_reminder_time: dailyReminderTime + ":00",
+        weekly_reminder_enabled: weeklyReminderEnabled,
+        weekly_reminder_day: weeklyReminderDay,
+        weekly_reminder_time: weeklyReminderTime + ":00",
+      } as any)
+      .eq("user_id", user.id);
+
     setSavingNotifications(false);
-    if (error) toast.error("Failed to save notifications");
-    else { toast.success("Notification preferences saved"); queryClient.invalidateQueries({ queryKey: ["profile"] }); }
+
+    if (error) {
+      toast.error("Failed to save notifications");
+      return;
+    }
+
+    toast.success("Notification preferences saved");
   };
 
   const handleResetPassword = async () => {
@@ -146,8 +194,11 @@ export default function SettingsPage() {
     if (newPw !== confirmPw) { setPwError("Passwords do not match"); return; }
 
     setSavingPw(true);
-    // Verify current password by re-authenticating
-    const { error: signInError } = await supabase.auth.signInWithPassword({ email: user?.email || "", password: currentPw });
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: user?.email || "",
+      password: currentPw,
+    });
+
     if (signInError) {
       setSavingPw(false);
       setPwError("Current password is incorrect");
@@ -156,6 +207,7 @@ export default function SettingsPage() {
 
     const { error } = await supabase.auth.updateUser({ password: newPw });
     setSavingPw(false);
+
     if (error) { setPwError(error.message); return; }
 
     toast.success("Password updated successfully.");
@@ -174,14 +226,14 @@ export default function SettingsPage() {
   };
 
   const togglePair = (pair: string) => {
-    setPreferredPairs((prev) => prev.includes(pair) ? prev.filter((p) => p !== pair) : [...prev, pair]);
+    setPreferredPairs((prev) =>
+      prev.includes(pair) ? prev.filter((p) => p !== pair) : [...prev, pair]
+    );
   };
 
   const addCustomPair = () => {
     const p = customPairInput.trim().toUpperCase();
-    if (p && !preferredPairs.includes(p)) {
-      setPreferredPairs([...preferredPairs, p]);
-    }
+    if (p && !preferredPairs.includes(p)) setPreferredPairs([...preferredPairs, p]);
     setCustomPairInput("");
   };
 
@@ -190,18 +242,36 @@ export default function SettingsPage() {
       <div className="space-y-1.5">
         <Label className="text-xs">Current Password</Label>
         <div className="relative">
-          <Input type={showCurrent ? "text" : "password"} value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} />
-          <button type="button" onClick={() => setShowCurrent(!showCurrent)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+          <Input
+            type={showCurrent ? "text" : "password"}
+            value={currentPw}
+            onChange={(e) => setCurrentPw(e.target.value)}
+          />
+          <button
+            type="button"
+            onClick={() => setShowCurrent(!showCurrent)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+          >
             {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
-        {pwError === "Current password is incorrect" && <p className="text-xs text-loss">{pwError}</p>}
+        {pwError === "Current password is incorrect" && (
+          <p className="text-xs text-destructive">{pwError}</p>
+        )}
       </div>
       <div className="space-y-1.5">
         <Label className="text-xs">New Password</Label>
         <div className="relative">
-          <Input type={showNew ? "text" : "password"} value={newPw} onChange={(e) => setNewPw(e.target.value)} />
-          <button type="button" onClick={() => setShowNew(!showNew)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+          <Input
+            type={showNew ? "text" : "password"}
+            value={newPw}
+            onChange={(e) => setNewPw(e.target.value)}
+          />
+          <button
+            type="button"
+            onClick={() => setShowNew(!showNew)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+          >
             {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
@@ -211,15 +281,34 @@ export default function SettingsPage() {
       <div className="space-y-1.5">
         <Label className="text-xs">Confirm New Password</Label>
         <div className="relative">
-          <Input type={showConfirmPw ? "text" : "password"} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} />
-          <button type="button" onClick={() => setShowConfirmPw(!showConfirmPw)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+          <Input
+            type={showConfirmPw ? "text" : "password"}
+            value={confirmPw}
+            onChange={(e) => setConfirmPw(e.target.value)}
+          />
+          <button
+            type="button"
+            onClick={() => setShowConfirmPw(!showConfirmPw)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+          >
             {showConfirmPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
       </div>
-      {pwError && pwError !== "Current password is incorrect" && <p className="text-xs text-loss text-center">{pwError}</p>}
+      {pwError && pwError !== "Current password is incorrect" && (
+        <p className="text-xs text-destructive text-center">{pwError}</p>
+      )}
       <div className="flex gap-3">
-        <Button variant="outline" className="flex-1" onClick={() => { setResetOpen(false); setCurrentPw(""); setNewPw(""); setConfirmPw(""); setPwError(""); }}>Cancel</Button>
+        <Button
+          variant="outline"
+          className="flex-1"
+          onClick={() => {
+            setResetOpen(false);
+            setCurrentPw(""); setNewPw(""); setConfirmPw(""); setPwError("");
+          }}
+        >
+          Cancel
+        </Button>
         <Button className="flex-1" onClick={handleResetPassword} disabled={savingPw}>
           {savingPw && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Save Password
@@ -251,7 +340,11 @@ export default function SettingsPage() {
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
                 <Label className="text-xs">Full Name</Label>
-                <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Your full name" />
+                <Input
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Your full name"
+                />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Email</Label>
@@ -261,17 +354,28 @@ export default function SettingsPage() {
                 <Label className="text-xs">Timezone</Label>
                 <Select value={timezone} onValueChange={setTimezone}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>{timezones.map((tz) => <SelectItem key={tz} value={tz}>{tz}</SelectItem>)}</SelectContent>
+                  <SelectContent>
+                    {timezones.map((tz) => <SelectItem key={tz} value={tz}>{tz}</SelectItem>)}
+                  </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Trading Experience Level</Label>
                 <div className="flex gap-2">
                   {experienceLevels.map((l) => (
-                    <button key={l} type="button" onClick={() => setExperienceLevel(l)}
-                      className={cn("flex-1 rounded-lg py-2 text-xs font-medium transition-all",
-                        experienceLevel === l ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent"
-                      )}>{l}</button>
+                    <button
+                      key={l}
+                      type="button"
+                      onClick={() => setExperienceLevel(l)}
+                      className={cn(
+                        "flex-1 rounded-lg py-2 text-xs font-medium transition-all",
+                        experienceLevel === l
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted text-muted-foreground hover:bg-accent"
+                      )}
+                    >
+                      {l}
+                    </button>
                   ))}
                 </div>
               </div>
@@ -279,10 +383,19 @@ export default function SettingsPage() {
                 <Label className="text-xs">Preferred Currency</Label>
                 <div className="flex flex-wrap gap-2">
                   {currencies.map((c) => (
-                    <button key={c} type="button" onClick={() => setPreferredCurrency(c)}
-                      className={cn("rounded-lg px-3 py-1.5 text-xs font-medium transition-all",
-                        preferredCurrency === c ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent"
-                      )}>{c}</button>
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setPreferredCurrency(c)}
+                      className={cn(
+                        "rounded-lg px-3 py-1.5 text-xs font-medium transition-all",
+                        preferredCurrency === c
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted text-muted-foreground hover:bg-accent"
+                      )}
+                    >
+                      {c}
+                    </button>
                   ))}
                 </div>
               </div>
@@ -311,18 +424,39 @@ export default function SettingsPage() {
                 <Label className="text-xs">Preferred Pairs</Label>
                 <div className="flex flex-wrap gap-1.5">
                   {commonPairs.map((pair) => (
-                    <button key={pair} type="button" onClick={() => togglePair(pair)}
-                      className={cn("rounded-md px-2.5 py-1 text-xs font-medium transition-all",
-                        preferredPairs.includes(pair) ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent"
-                      )}>{pair}</button>
+                    <button
+                      key={pair}
+                      type="button"
+                      onClick={() => togglePair(pair)}
+                      className={cn(
+                        "rounded-md px-2.5 py-1 text-xs font-medium transition-all",
+                        preferredPairs.includes(pair)
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted text-muted-foreground hover:bg-accent"
+                      )}
+                    >
+                      {pair}
+                    </button>
                   ))}
                   {preferredPairs.filter((p) => !commonPairs.includes(p)).map((p) => (
-                    <button key={p} type="button" onClick={() => togglePair(p)}
-                      className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground">{p} ×</button>
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => togglePair(p)}
+                      className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground"
+                    >
+                      {p} ×
+                    </button>
                   ))}
                 </div>
                 <div className="flex gap-2">
-                  <Input value={customPairInput} onChange={(e) => setCustomPairInput(e.target.value)} placeholder="Add custom pair..." className="text-xs" onKeyDown={(e) => e.key === "Enter" && addCustomPair()} />
+                  <Input
+                    value={customPairInput}
+                    onChange={(e) => setCustomPairInput(e.target.value)}
+                    placeholder="Add custom pair..."
+                    className="text-xs"
+                    onKeyDown={(e) => e.key === "Enter" && addCustomPair()}
+                  />
                   <Button variant="outline" size="sm" onClick={addCustomPair}>Add</Button>
                 </div>
               </div>
@@ -357,11 +491,14 @@ export default function SettingsPage() {
                 {dailyReminderEnabled && (
                   <div className="space-y-1.5 pl-1">
                     <Label className="text-xs">Reminder time</Label>
-                    <Input type="time" value={dailyReminderTime} onChange={(e) => setDailyReminderTime(e.target.value)} />
+                    <Input
+                      type="time"
+                      value={dailyReminderTime}
+                      onChange={(e) => setDailyReminderTime(e.target.value)}
+                    />
                   </div>
                 )}
               </div>
-
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <Label className="text-sm">Weekly review reminder</Label>
@@ -373,19 +510,25 @@ export default function SettingsPage() {
                       <Label className="text-xs">Day</Label>
                       <Select value={weeklyReminderDay} onValueChange={setWeeklyReminderDay}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>{daysOfWeek.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
+                        <SelectContent>
+                          {daysOfWeek.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                        </SelectContent>
                       </Select>
                     </div>
                     <div className="space-y-1.5">
                       <Label className="text-xs">Time</Label>
-                      <Input type="time" value={weeklyReminderTime} onChange={(e) => setWeeklyReminderTime(e.target.value)} />
+                      <Input
+                        type="time"
+                        value={weeklyReminderTime}
+                        onChange={(e) => setWeeklyReminderTime(e.target.value)}
+                      />
                     </div>
                   </div>
                 )}
               </div>
-
-              <p className="text-xs text-muted-foreground">Reminders will appear in your notification inbox in the top bar.</p>
-
+              <p className="text-xs text-muted-foreground">
+                Reminders will appear in your notification inbox in the top bar.
+              </p>
               <Button className="w-full" onClick={handleSaveNotifications} disabled={savingNotifications}>
                 {savingNotifications && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Save Notifications
@@ -409,9 +552,11 @@ export default function SettingsPage() {
       </Tabs>
 
       {/* Logout — always visible below tabs */}
-      <Button variant="destructive" className="w-full" onClick={handleLogout}>Logout</Button>
+      <Button variant="destructive" className="w-full" onClick={handleLogout}>
+        Logout
+      </Button>
 
-      {/* Reset Password Sheet/Modal */}
+      {/* Reset Password Sheet (mobile) / Dialog (desktop) */}
       {isMobile ? (
         <Sheet open={resetOpen} onOpenChange={setResetOpen}>
           <SheetContent side="bottom" className="space-y-4">
