@@ -53,10 +53,12 @@ export default function Register() {
       return;
     }
 
-    // Store fullName in sessionStorage so Onboarding can read it
-    // even if location.state gets lost during OTP verification
-    sessionStorage.setItem("dq_pending_full_name", fullName.trim());
-    console.log("[Register] ✅ stored fullName in sessionStorage:", fullName.trim());
+    // Used localStorage (not sessionStorage) so the value survives across tabs.
+    // The user will open the email verification link in a new tab/window,
+    // which means sessionStorage from this tab is not accessible there.
+    // localStorage persists across all tabs in the same browser.
+    localStorage.setItem("dq_pending_full_name", fullName.trim());
+    console.log("[Register] ✅ stored fullName in localStorage:", fullName.trim());
 
     setSuccess(true);
 

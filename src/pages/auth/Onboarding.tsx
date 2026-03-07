@@ -27,17 +27,19 @@ export default function Onboarding() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  // Read fullName from location.state first, fall back to sessionStorage
-  // sessionStorage is the reliable source because location.state can be lost
-  // if the component remounts or the router reinitialises during OTP flow
+  // Read fullName from location.state first (same-tab flow),
+  // fall back to localStorage (cross-tab flow — user opened email link in new tab).
+  // localStorage persists across tabs unlike sessionStorage.
   const fullName: string =
     location.state?.fullName ||
-    sessionStorage.getItem("dq_pending_full_name") ||
+    localStorage.getItem("dq_pending_full_name") ||
     "";
 
-  console.log("[Onboarding] mounted. location.state:", JSON.stringify(location.state),
-    "| sessionStorage fullName:", sessionStorage.getItem("dq_pending_full_name"),
-    "| fullName resolved to:", fullName);
+  console.log("[Onboarding] mounted.",
+    "| location.state:", JSON.stringify(location.state),
+    "| localStorage fullName:", localStorage.getItem("dq_pending_full_name"),
+    "| resolved fullName:", fullName
+  );
 
   const [timezone, setTimezone] = useState("UTC");
   const [experience, setExperience] = useState("Beginner");
@@ -73,12 +75,13 @@ export default function Onboarding() {
       return;
     }
 
-    // Clear sessionStorage now that the name is saved to the DB
-    sessionStorage.removeItem("dq_pending_full_name");
-    console.log("[Onboarding] ✅ sessionStorage cleared");
+    // Clean up localStorage now that the name is safely in the DB
+    localStorage.removeItem("dq_pending_full_name");
+    console.log("[Onboarding] ✅ localStorage cleared");
 
-    // Update the shared React Query cache before navigating
-    // This ensures OnboardingGate, TopBar, WelcomeBanner all read the correct data immediately
+    // Synchronously update the shared React Query cache before navigating.
+    // All components using ["profile", user.id] — TopBar, WelcomeBanner,
+    // SettingsPage — will read the correct full_name immediately without a refetch.
     queryClient.setQueryData(["profile", user.id], (old: any) => ({
       ...old,
       full_name: fullName || null,
