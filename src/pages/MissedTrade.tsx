@@ -70,7 +70,8 @@ export default function MissedTrade() {
     });
     setSaving(false);
     if (error) {
-      toast.error("Failed to save: " + error.message);
+      console.error("[MissedTrade] save error:", error);
+      toast.error("Failed to save. Please try again.");
     } else {
       toast.success("Missed trade logged.");
       navigate("/journal");

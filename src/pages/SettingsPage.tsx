@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -17,11 +17,71 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { PasswordStrengthBar, PasswordChecklist, getPasswordStrength } from "@/components/auth/PasswordStrength";
 
-const timezones = [
-  "UTC", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles",
-  "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Moscow",
-  "Asia/Tokyo", "Asia/Shanghai", "Asia/Singapore", "Asia/Dubai",
-  "Australia/Sydney", "Pacific/Auckland",
+const timezoneGroups = [
+  {
+    label: "Africa",
+    zones: [
+      "Africa/Lagos",        // Nigeria, West Africa (WAT UTC+1)
+      "Africa/Abidjan",      // Ivory Coast, Ghana, Senegal (GMT UTC+0)
+      "Africa/Accra",        // Ghana
+      "Africa/Nairobi",      // Kenya, East Africa (EAT UTC+3)
+      "Africa/Johannesburg", // South Africa (SAST UTC+2)
+      "Africa/Cairo",        // Egypt (EET UTC+2)
+      "Africa/Casablanca",   // Morocco (WET UTC+0/+1)
+      "Africa/Addis_Ababa",  // Ethiopia (EAT UTC+3)
+      "Africa/Dar_es_Salaam",// Tanzania (EAT UTC+3)
+      "Africa/Kampala",      // Uganda (EAT UTC+3)
+      "Africa/Kigali",       // Rwanda (CAT UTC+2)
+      "Africa/Lusaka",       // Zambia (CAT UTC+2)
+    ],
+  },
+  {
+    label: "Europe",
+    zones: [
+      "Europe/London",
+      "Europe/Paris",
+      "Europe/Berlin",
+      "Europe/Amsterdam",
+      "Europe/Zurich",
+      "Europe/Moscow",
+      "Europe/Istanbul",
+    ],
+  },
+  {
+    label: "Americas",
+    zones: [
+      "America/New_York",
+      "America/Chicago",
+      "America/Denver",
+      "America/Los_Angeles",
+      "America/Toronto",
+      "America/Sao_Paulo",
+    ],
+  },
+  {
+    label: "Asia & Middle East",
+    zones: [
+      "Asia/Dubai",
+      "Asia/Riyadh",
+      "Asia/Karachi",
+      "Asia/Kolkata",
+      "Asia/Singapore",
+      "Asia/Shanghai",
+      "Asia/Tokyo",
+      "Asia/Hong_Kong",
+    ],
+  },
+  {
+    label: "Pacific",
+    zones: [
+      "Australia/Sydney",
+      "Pacific/Auckland",
+    ],
+  },
+  {
+    label: "UTC",
+    zones: ["UTC"],
+  },
 ];
 
 const experienceLevels = ["Beginner", "Intermediate", "Advanced"];
@@ -117,7 +177,8 @@ export default function SettingsPage() {
     setSavingProfile(false);
 
     if (error) {
-      toast.error("Failed to save profile");
+      console.error("Settings save error:", error);
+      toast.error("Something went wrong. Please try again.");
       return;
     }
 
@@ -149,7 +210,8 @@ export default function SettingsPage() {
     setSavingDefaults(false);
 
     if (error) {
-      toast.error("Failed to save defaults");
+      console.error("Settings save error:", error);
+      toast.error("Something went wrong. Please try again.");
       return;
     }
 
@@ -327,7 +389,7 @@ export default function SettingsPage() {
       <Tabs defaultValue="profile" className="w-full">
         <TabsList className="w-full grid grid-cols-5 h-9">
           <TabsTrigger value="profile" className="text-xs">Profile</TabsTrigger>
-          <TabsTrigger value="defaults" className="text-xs">Defaults</TabsTrigger>
+          <TabsTrigger value="defaults" className="text-xs">Account</TabsTrigger>
           <TabsTrigger value="password" className="text-xs">Password</TabsTrigger>
           <TabsTrigger value="notifications" className="text-xs">Alerts</TabsTrigger>
           <TabsTrigger value="appearance" className="text-xs">Theme</TabsTrigger>
@@ -355,7 +417,16 @@ export default function SettingsPage() {
                 <Select value={timezone} onValueChange={setTimezone}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {timezones.map((tz) => <SelectItem key={tz} value={tz}>{tz}</SelectItem>)}
+                    {timezoneGroups.map((group) => (
+                      <SelectGroup key={group.label}>
+                        <SelectLabel className="text-xs font-semibold text-muted-foreground px-2 py-1">
+                          {group.label}
+                        </SelectLabel>
+                        {group.zones.map((tz) => (
+                          <SelectItem key={tz} value={tz}>{tz}</SelectItem>
+                        ))}
+                      </SelectGroup>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -410,7 +481,7 @@ export default function SettingsPage() {
         {/* Tab 2: Defaults */}
         <TabsContent value="defaults">
           <Card className="border-border">
-            <CardHeader className="pb-3"><CardTitle className="text-base">Trading Defaults</CardTitle></CardHeader>
+            <CardHeader className="pb-3"><CardTitle className="text-base">Account Defaults</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
                 <Label className="text-xs">Default Account Size ($)</Label>
@@ -462,7 +533,7 @@ export default function SettingsPage() {
               </div>
               <Button className="w-full" onClick={handleSaveDefaults} disabled={savingDefaults}>
                 {savingDefaults && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Save Defaults
+                Save Account Defaults
               </Button>
             </CardContent>
           </Card>

@@ -5,17 +5,77 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { TrendingUp, Loader2 } from "lucide-react";
 import { CandlestickBackground } from "@/components/auth/CandlestickBackground";
 import { cn } from "@/lib/utils";
 
-const timezones = [
-  "UTC", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles",
-  "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Moscow",
-  "Asia/Tokyo", "Asia/Shanghai", "Asia/Singapore", "Asia/Dubai",
-  "Australia/Sydney", "Pacific/Auckland",
+const timezoneGroups = [
+  {
+    label: "Africa",
+    zones: [
+      "Africa/Lagos",        // Nigeria, West Africa (WAT UTC+1)
+      "Africa/Abidjan",      // Ivory Coast, Ghana, Senegal (GMT UTC+0)
+      "Africa/Accra",        // Ghana
+      "Africa/Nairobi",      // Kenya, East Africa (EAT UTC+3)
+      "Africa/Johannesburg", // South Africa (SAST UTC+2)
+      "Africa/Cairo",        // Egypt (EET UTC+2)
+      "Africa/Casablanca",   // Morocco (WET UTC+0/+1)
+      "Africa/Addis_Ababa",  // Ethiopia (EAT UTC+3)
+      "Africa/Dar_es_Salaam",// Tanzania (EAT UTC+3)
+      "Africa/Kampala",      // Uganda (EAT UTC+3)
+      "Africa/Kigali",       // Rwanda (CAT UTC+2)
+      "Africa/Lusaka",       // Zambia (CAT UTC+2)
+    ],
+  },
+  {
+    label: "Europe",
+    zones: [
+      "Europe/London",
+      "Europe/Paris",
+      "Europe/Berlin",
+      "Europe/Amsterdam",
+      "Europe/Zurich",
+      "Europe/Moscow",
+      "Europe/Istanbul",
+    ],
+  },
+  {
+    label: "Americas",
+    zones: [
+      "America/New_York",
+      "America/Chicago",
+      "America/Denver",
+      "America/Los_Angeles",
+      "America/Toronto",
+      "America/Sao_Paulo",
+    ],
+  },
+  {
+    label: "Asia & Middle East",
+    zones: [
+      "Asia/Dubai",
+      "Asia/Riyadh",
+      "Asia/Karachi",
+      "Asia/Kolkata",
+      "Asia/Singapore",
+      "Asia/Shanghai",
+      "Asia/Tokyo",
+      "Asia/Hong_Kong",
+    ],
+  },
+  {
+    label: "Pacific",
+    zones: [
+      "Australia/Sydney",
+      "Pacific/Auckland",
+    ],
+  },
+  {
+    label: "UTC",
+    zones: ["UTC"],
+  },
 ];
 
 const experienceLevels = ["Beginner", "Intermediate", "Advanced"];
@@ -41,7 +101,9 @@ export default function Onboarding() {
     "| resolved fullName:", fullName
   );
 
-  const [timezone, setTimezone] = useState("UTC");
+  const [timezone, setTimezone] = useState(
+    Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+  );
   const [experience, setExperience] = useState("Beginner");
   const [currency, setCurrency] = useState("USD");
   const [saving, setSaving] = useState(false);
@@ -116,8 +178,15 @@ export default function Onboarding() {
               <Select value={timezone} onValueChange={setTimezone}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {timezones.map((tz) => (
-                    <SelectItem key={tz} value={tz}>{tz}</SelectItem>
+                  {timezoneGroups.map((group) => (
+                    <SelectGroup key={group.label}>
+                      <SelectLabel className="text-xs font-semibold text-muted-foreground px-2 py-1">
+                        {group.label}
+                      </SelectLabel>
+                      {group.zones.map((tz) => (
+                        <SelectItem key={tz} value={tz}>{tz}</SelectItem>
+                      ))}
+                    </SelectGroup>
                   ))}
                 </SelectContent>
               </Select>

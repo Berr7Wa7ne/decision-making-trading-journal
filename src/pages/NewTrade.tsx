@@ -16,13 +16,13 @@ import { cn } from "@/lib/utils";
 const pairs = ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "NZD/USD", "EUR/GBP", "GBP/JPY", "XAU/USD", "NAS100", "US30", "SPX500"];
 const sessions = ["London", "New York", "Asian", "Other"];
 const strategies = ["CRT", "SMC", "Supply & Demand", "Breakout", "Reversal", "Pullback", "Custom"];
-const entryTypes = ["CRT + OB", "CRT + FVG", "CRT Only", "FVG Only", "OB Only", "Custom"];
+const entryTypes = ["CRT + OB", "CRT + FVG", "CRT Only", "BOS + OB", "CHoCH + FVG", "MSS Entry", "FVG Only", "OB Only", "Fresh Zone", "RBR / DBD", "Custom"];
 const narrativeStrengths = [
   { value: "strong", label: "Strong", color: "bg-profit text-profit-foreground" },
   { value: "moderate", label: "Moderate", color: "bg-warning text-warning-foreground" },
   { value: "weak", label: "Weak", color: "bg-loss text-loss-foreground" },
 ];
-const emotionsBefore = ["Calm", "Focused", "Fearful", "Greedy", "Revenge", "Overconfident", "Bored"];
+const emotionsBefore = ["Calm", "Focused", "Confident", "Anxious", "Fearful", "Hesitant", "Frustrated", "Greedy", "Overconfident", "Euphoric", "Bored"];
 const emotionsDuring = ["Calm", "Anxious", "Impatient", "Confident", "Hopeful"];
 const entryQualities = ["Precise", "Acceptable", "Poor"];
 const exitQualities = ["At target", "Early", "Late", "Stopped out"];
@@ -87,6 +87,7 @@ export const STEPS = ["Market", "Setup", "Risk & Result", "Execution", "Psycholo
 export interface TradeFormData {
   pair: string;
   session: string;
+  linkedToNarrative: string;
   tradeDate: string;
   tradeTime: string;
   direction: string;
@@ -153,6 +154,14 @@ export function TradeFormContent({
             <CardContent className="space-y-4">
               <div className="space-y-1.5"><Label className="text-xs">Pair</Label><PillSelector options={pairs} value={data.pair} onChange={(v) => update("pair", v)} /></div>
               <div className="space-y-1.5"><Label className="text-xs">Session</Label><PillSelector options={sessions} value={data.session} onChange={(v) => update("session", v)} /></div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Linked to Today's Narrative?</Label>
+                <ToggleButton
+                  options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]}
+                  value={data.linkedToNarrative}
+                  onChange={(v) => update("linkedToNarrative", v)}
+                />
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5"><Label className="text-xs">Date</Label><Input type="date" value={data.tradeDate} onChange={e => update("tradeDate", e.target.value)} /></div>
                 <div className="space-y-1.5"><Label className="text-xs">Time</Label><Input type="time" value={data.tradeTime} onChange={e => update("tradeTime", e.target.value)} /></div>
@@ -169,7 +178,7 @@ export function TradeFormContent({
                 <ToggleButton options={[{ value: "buy", label: "BUY" }, { value: "sell", label: "SELL" }]} value={data.direction} onChange={(v) => update("direction", v)} colors={{ buy: "bg-profit text-profit-foreground", sell: "bg-loss text-loss-foreground" }} />
               </div>
               <div className="space-y-1.5"><Label className="text-xs">Setup Type</Label><PillSelector options={strategies} value={data.strategy} onChange={(v) => update("strategy", v)} /></div>
-              <div className="space-y-1.5"><Label className="text-xs">Entry Type</Label><PillSelector options={entryTypes} value={data.entryType} onChange={(v) => update("entryType", v)} /></div>
+              <div className="space-y-1.5"><Label className="text-xs">Entry Trigger</Label><PillSelector options={entryTypes} value={data.entryType} onChange={(v) => update("entryType", v)} /></div>
               <div className="space-y-1.5"><Label className="text-xs">Narrative Strength</Label>
                 <div className="flex gap-2">
                   {narrativeStrengths.map((ns) => (
@@ -246,7 +255,7 @@ export default function NewTrade() {
   const [step, setStep] = useState(0);
 
   const [data, setData] = useState<TradeFormData>({
-    pair: "", session: "", tradeDate: new Date().toISOString().split("T")[0], tradeTime: "",
+    pair: "", session: "", linkedToNarrative: "", tradeDate: new Date().toISOString().split("T")[0], tradeTime: "",
     direction: "", strategy: "", entryType: "", narrativeStrength: "", htfBias: "",
     accountSize: "10000", riskPercent: "1", stopLoss: "", result: "", resultR: "", pnl: "",
     validSetup: "", followedPlan: "", entryQuality: "", exitQuality: "",
@@ -270,6 +279,7 @@ export default function NewTrade() {
       direction: data.direction, strategy: data.strategy, entry_type: data.entryType || null,
       narrative_strength: data.narrativeStrength || null,
       htf_bias_respected: data.htfBias ? data.htfBias === "yes" : null,
+      linked_to_narrative: data.linkedToNarrative ? data.linkedToNarrative === "yes" : null,
       account_size: parseFloat(data.accountSize), risk_percent: parseFloat(data.riskPercent),
       stop_loss_pips: data.stopLoss ? parseFloat(data.stopLoss) : null,
       position_size: positionSize ? parseFloat(positionSize) : null,
@@ -284,7 +294,8 @@ export default function NewTrade() {
     });
     setSaving(false);
     if (error) {
-      toast.error("Failed to save trade: " + error.message);
+      console.error("[NewTrade] save error:", error);
+      toast.error("Failed to save trade. Please try again.");
     } else {
       // Show missed trade nudge if invalid setup or didn't follow plan
       if (data.validSetup === "no" || data.followedPlan === "no") {

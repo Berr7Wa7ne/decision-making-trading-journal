@@ -20,10 +20,13 @@ const biasOptions = [
   { value: "bearish", label: "Bearish", color: "bg-loss text-loss-foreground" },
   { value: "neutral", label: "Neutral", color: "bg-muted text-foreground" },
 ];
-const htfTimeframes = ["Monthly", "Weekly", "Daily", "4H"];
-const purgeTimeOptions = ["London Open", "NY Open", "London Close", "Asian", "Other"];
+const htfTimeframes = ["Monthly", "Weekly", "Daily", "4H", "1H"];
+const purgeTimeOptions = ["London Open", "NY Open", "London/NY Overlap", "London Close", "Asian", "Other"];
 const rangeOptions = ["Tight", "Normal", "Expanded"];
 const manipulationOptions = ["Upward sweep", "Downward sweep", "Uncertain"];
+const focusPairs = ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "NZD/USD", "EUR/GBP", "GBP/JPY", "XAU/USD", "NAS100", "US30", "SPX500"];
+const biasAccuracyOptions = ["Accurate", "Partially Accurate", "Off"];
+const dominantEmotionOptions = ["Calm", "Confident", "Anxious", "Fearful", "Hesitant", "Frustrated", "Greedy", "Overconfident", "Euphoric", "Bored"];
 
 const PAGE_SIZE = 20;
 
@@ -64,7 +67,8 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
   const [crtManipulation, setCrtManipulation] = useState(narrative?.crt_manipulation_dir || "");
   const [crtNotes, setCrtNotes] = useState(narrative?.crt_expectations || "");
   const [confidence, setConfidence] = useState(narrative?.confidence || 0);
-  const [pairsInFocus, setPairsInFocus] = useState<string>((narrative?.pairs_in_focus as string[] || []).join(", "));
+  const [pairsInFocus, setPairsInFocus] = useState<string[]>((narrative?.pairs_in_focus as string[]) || []);
+  const [biasJustification, setBiasJustification] = useState(narrative?.bias_justification || "");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -84,12 +88,12 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
     setCrtManipulation(narrative?.crt_manipulation_dir || "");
     setCrtNotes(narrative?.crt_expectations || "");
     setConfidence(narrative?.confidence || 0);
-    setPairsInFocus((narrative?.pairs_in_focus as string[] || []).join(", "));
+    setPairsInFocus((narrative?.pairs_in_focus as string[]) || []);
+    setBiasJustification(narrative?.bias_justification || "");
   }, [narrative]);
 
   const handleSave = async () => {
     setSaving(true);
-    const pairsArr = pairsInFocus.split(",").map((p) => p.trim()).filter(Boolean);
     const payload: any = {
       user_id: user!.id,
       narrative_date: narrative?.narrative_date || today,
@@ -100,7 +104,8 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
       discount_zone: discountZone ? parseFloat(discountZone) : null, london_expectations: londonExp || null,
       newyork_expectations: nyExp || null, likely_purge_time: purgeTime || null, crt_range: crtRange || null,
       crt_manipulation_dir: crtManipulation || null, crt_expectations: crtNotes || null,
-      confidence: confidence || null, pairs_in_focus: pairsArr,
+      confidence: confidence || null, pairs_in_focus: pairsInFocus,
+      bias_justification: biasJustification || null,
     };
     if (narrative) {
       const { error } = await supabase.from("daily_narratives").update(payload).eq("id", narrative.id);
@@ -142,6 +147,18 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
           </div>
         </div>
         <div className="space-y-1.5"><Label className="text-xs">Where is price drawing to?</Label><Textarea value={htfNarrative} onChange={e => setHtfNarrative(e.target.value)} rows={2} /></div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Bias Justification</Label>
+          <Textarea
+            value={biasJustification}
+            onChange={e => setBiasJustification(e.target.value)}
+            rows={4}
+            placeholder={`Answer these before committing to your bias:\n\n1. What is the last significant HTF swing high or low?\n2. Is price in premium or discount relative to that range?\n3. What structure event confirmed your bias — displacement, BOS, or liquidity sweep?\n\nIf you cannot answer all three, your bias is not ready.`}
+          />
+          <p className="text-[10px] text-muted-foreground">
+            If you cannot answer all three questions, your bias is not ready.
+          </p>
+        </div>
         <div className="space-y-1.5"><Label className="text-xs">Draw on Liquidity</Label><Input value={drawOnLiquidity} onChange={e => setDrawOnLiquidity(e.target.value)} placeholder="e.g. Buy-side at 1.0950" /></div>
         <div className="space-y-1.5"><Label className="text-xs">HTF Timeframes Reviewed</Label>
           <div className="flex flex-wrap gap-3">
@@ -170,8 +187,28 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
         <div className="space-y-1.5"><Label className="text-xs">CRT Notes</Label><Textarea value={crtNotes} onChange={e => setCrtNotes(e.target.value)} rows={2} /></div>
         <div className="space-y-1.5">
           <Label className="text-xs">Pairs in Focus Today</Label>
-          <Input value={pairsInFocus} onChange={e => setPairsInFocus(e.target.value)} placeholder="EUR/USD, GBP/USD, NAS100" />
-          <p className="text-[10px] text-muted-foreground">Comma-separated. Used for narrative alignment on dashboard.</p>
+          <div className="flex flex-wrap gap-2">
+            {focusPairs.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() =>
+                  setPairsInFocus((prev) =>
+                    prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]
+                  )
+                }
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-xs font-medium transition-all",
+                  pairsInFocus.includes(p)
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground hover:bg-accent"
+                )}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+          <p className="text-[10px] text-muted-foreground">Used for narrative alignment on dashboard.</p>
         </div>
         <div className="space-y-1.5"><Label className="text-xs">Confidence Rating</Label>
           <div className="flex items-center gap-1">
@@ -210,6 +247,8 @@ function WeeklyReviewForm({ narrative, onSaved, onCancel, isEditing }: { narrati
   const [improvement2, setImprovement2] = useState(narrative?.improvement_2 || "");
   const [improvement3, setImprovement3] = useState(narrative?.improvement_3 || "");
   const [focusRules, setFocusRules] = useState(narrative?.focus_rules || "");
+  const [biasAccuracy, setBiasAccuracy] = useState(narrative?.bias_accuracy || "");
+  const [biasBreakdown, setBiasBreakdown] = useState(narrative?.bias_breakdown || "");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -226,6 +265,8 @@ function WeeklyReviewForm({ narrative, onSaved, onCancel, isEditing }: { narrati
     setImprovement2(narrative?.improvement_2 || "");
     setImprovement3(narrative?.improvement_3 || "");
     setFocusRules(narrative?.focus_rules || "");
+    setBiasAccuracy(narrative?.bias_accuracy || "");
+    setBiasBreakdown(narrative?.bias_breakdown || "");
   }, [narrative]);
 
   const handleSave = async () => {
@@ -240,6 +281,8 @@ function WeeklyReviewForm({ narrative, onSaved, onCancel, isEditing }: { narrati
       tilt_description: tiltDescription || null, improvement_1: improvement1 || null,
       improvement_2: improvement2 || null, improvement_3: improvement3 || null,
       focus_rules: focusRules || null,
+      bias_accuracy: biasAccuracy || null,
+      bias_breakdown: biasBreakdown || null,
     };
     if (narrative) {
       const { error } = await supabase.from("weekly_narratives").update(payload).eq("id", narrative.id);
@@ -269,10 +312,64 @@ function WeeklyReviewForm({ narrative, onSaved, onCancel, isEditing }: { narrati
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-1.5"><Label className="text-xs">HTF Weekly Story</Label><Textarea value={htfStory} onChange={e => setHtfStory(e.target.value)} rows={3} /></div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">How accurate was your HTF bias this week?</Label>
+          <div className="flex gap-2">
+            {biasAccuracyOptions.map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => setBiasAccuracy(opt)}
+                className={cn(
+                  "flex-1 rounded-lg py-2 text-xs font-semibold transition-all",
+                  biasAccuracy === opt
+                    ? opt === "Accurate"
+                      ? "bg-profit text-profit-foreground"
+                      : opt === "Off"
+                      ? "bg-loss text-loss-foreground"
+                      : "bg-warning text-warning-foreground"
+                    : "bg-muted text-muted-foreground hover:bg-accent"
+                )}
+              >
+                {opt}
+              </button>
+            ))}
+          </div>
+        </div>
+        {(biasAccuracy === "Off" || biasAccuracy === "Partially Accurate") && (
+          <div className="space-y-1.5">
+            <Label className="text-xs">Where did your analysis break down?</Label>
+            <Textarea
+              value={biasBreakdown}
+              onChange={e => setBiasBreakdown(e.target.value)}
+              rows={3}
+              placeholder="Be specific — was it the wrong timeframe, a missed structure shift, a liquidity sweep you didn't account for?"
+            />
+          </div>
+        )}
         <div className="space-y-1.5"><Label className="text-xs">Weekly Draw on Liquidity</Label><Input value={weeklyDraw} onChange={e => setWeeklyDraw(e.target.value)} /></div>
         <div className="space-y-1.5"><Label className="text-xs">Best Trade Notes</Label><Textarea value={bestTradeNotes} onChange={e => setBestTradeNotes(e.target.value)} rows={2} /></div>
         <div className="space-y-1.5"><Label className="text-xs">Worst Trade / Mistake</Label><Textarea value={worstTradeNotes} onChange={e => setWorstTradeNotes(e.target.value)} rows={2} /></div>
-        <div className="space-y-1.5"><Label className="text-xs">Dominant Emotion</Label><Input value={dominantEmotion} onChange={e => setDominantEmotion(e.target.value)} /></div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Dominant Emotion This Week</Label>
+          <div className="flex flex-wrap gap-2">
+            {dominantEmotionOptions.map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => setDominantEmotion(opt)}
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-xs font-medium transition-all",
+                  dominantEmotion === opt
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground hover:bg-accent"
+                )}
+              >
+                {opt}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="space-y-1.5"><Label className="text-xs">Emotions Affected Decisions?</Label>
           <div className="flex gap-2">
             {[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }].map((opt) => (
