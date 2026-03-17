@@ -25,6 +25,21 @@ const purgeTimeOptions = ["London Open", "NY Open", "London/NY Overlap", "London
 const rangeOptions = ["Tight", "Normal", "Expanded"];
 const manipulationOptions = ["Upward sweep", "Downward sweep", "Uncertain"];
 const focusPairs = ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "NZD/USD", "EUR/GBP", "GBP/JPY", "XAU/USD", "NAS100", "US30", "SPX500"];
+const pairCurrencyMap: Record<string, string> = {
+  "EUR/USD": "USD",
+  "GBP/USD": "USD",
+  "AUD/USD": "USD",
+  "NZD/USD": "USD",
+  "USD/JPY": "USD",
+  "USD/CAD": "USD",
+  "USD/CHF": "USD",
+  "EUR/GBP": "GBP/EUR",
+  "GBP/JPY": "GBP",
+  "XAU/USD": "USD",
+  "NAS100": "USD",
+  "US30": "USD",
+  "SPX500": "USD",
+};
 const biasAccuracyOptions = ["Accurate", "Partially Accurate", "Off"];
 const dominantEmotionOptions = ["Calm", "Confident", "Anxious", "Fearful", "Hesitant", "Frustrated", "Greedy", "Overconfident", "Euphoric", "Bored"];
 
@@ -55,6 +70,7 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
   const [htfNarrative, setHtfNarrative] = useState(narrative?.htf_narrative || "");
   const [drawOnLiquidity, setDrawOnLiquidity] = useState(narrative?.draw_on_liquidity || "");
   const [timeframesReviewed, setTimeframesReviewed] = useState<string[]>((narrative?.timeframes_reviewed as string[]) || []);
+  const [macroTheme, setMacroTheme] = useState(narrative?.macro_theme || "");
   const [extLiqAbove, setExtLiqAbove] = useState(narrative?.ext_liq_above?.toString() || "");
   const [extLiqBelow, setExtLiqBelow] = useState(narrative?.ext_liq_below?.toString() || "");
   const [internalLiquidity, setInternalLiquidity] = useState(narrative?.internal_liquidity || "");
@@ -69,13 +85,25 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
   const [confidence, setConfidence] = useState(narrative?.confidence || 0);
   const [pairsInFocus, setPairsInFocus] = useState<string[]>((narrative?.pairs_in_focus as string[]) || []);
   const [biasJustification, setBiasJustification] = useState(narrative?.bias_justification || "");
+  const [showAddPair, setShowAddPair] = useState(false);
+  const [newPairInput, setNewPairInput] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const correlationInsight = (() => {
+    if (pairsInFocus.length < 2) return null;
+    const usdPairs = pairsInFocus.filter((p) => pairCurrencyMap[p] === "USD");
+    if (usdPairs.length >= 2) {
+      return `${usdPairs.length} of your selected pairs are driven by USD strength or weakness (${usdPairs.join(", ")}). These trades represent the same underlying idea — consider your total exposure across them.`;
+    }
+    return null;
+  })();
 
   useEffect(() => {
     setHtfBias(narrative?.htf_bias || "");
     setHtfNarrative(narrative?.htf_narrative || "");
     setDrawOnLiquidity(narrative?.draw_on_liquidity || "");
     setTimeframesReviewed((narrative?.timeframes_reviewed as string[]) || []);
+    setMacroTheme(narrative?.macro_theme || "");
     setExtLiqAbove(narrative?.ext_liq_above?.toString() || "");
     setExtLiqBelow(narrative?.ext_liq_below?.toString() || "");
     setInternalLiquidity(narrative?.internal_liquidity || "");
@@ -92,11 +120,21 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
     setBiasJustification(narrative?.bias_justification || "");
   }, [narrative]);
 
+  const handleAddPair = () => {
+    const formatted = newPairInput.trim().toUpperCase();
+    if (formatted && !pairsInFocus.includes(formatted)) {
+      setPairsInFocus((prev) => [...prev, formatted]);
+    }
+    setNewPairInput("");
+    setShowAddPair(false);
+  };
+
   const handleSave = async () => {
     setSaving(true);
     const payload: any = {
       user_id: user!.id,
       narrative_date: narrative?.narrative_date || today,
+      macro_theme: macroTheme || null,
       htf_bias: htfBias || null, htf_narrative: htfNarrative || null, draw_on_liquidity: drawOnLiquidity || null,
       timeframes_reviewed: timeframesReviewed,
       ext_liq_above: extLiqAbove ? parseFloat(extLiqAbove) : null, ext_liq_below: extLiqBelow ? parseFloat(extLiqBelow) : null,
@@ -114,6 +152,24 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
       const { error } = await supabase.from("daily_narratives").insert(payload);
       if (error) { toast.error(error.message); setSaving(false); return; }
     }
+
+    const customPairs = pairsInFocus.filter((p) => !focusPairs.includes(p));
+    if (customPairs.length > 0) {
+      const { data: profileData } = await supabase
+        .from("profiles")
+        .select("preferred_pairs")
+        .eq("user_id", user!.id)
+        .maybeSingle();
+
+      const existing: string[] = (profileData?.preferred_pairs as string[]) || [];
+      const merged = Array.from(new Set([...existing, ...customPairs]));
+
+      await supabase
+        .from("profiles")
+        .update({ preferred_pairs: merged } as any)
+        .eq("user_id", user!.id);
+    }
+
     setSaving(false);
     toast.success("Daily narrative saved!");
     queryClient.invalidateQueries({ queryKey: ["daily-narratives"] });
@@ -135,8 +191,19 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        <div className="space-y-1.5">
+          <Label className="text-xs font-semibold">Today's Macro Theme</Label>
+          <Input
+            value={macroTheme}
+            onChange={e => setMacroTheme(e.target.value)}
+            placeholder='e.g. "USD strength on CPI beat" · "Risk-off, JPY and CHF bid" · "No clear driver, selective setups only"'
+          />
+          <p className="text-[10px] text-muted-foreground">
+            Describe the overarching market idea before selecting pairs or bias.
+          </p>
+        </div>
         <div className="space-y-3">
-          <Label className="text-xs font-semibold">Directional Bias</Label>
+          <Label className="text-xs font-semibold">Primary Pair Bias</Label>
           <div className="flex gap-2">
             {biasOptions.map((b) => (
               <button key={b.value} type="button" onClick={() => setHtfBias(b.value)}
@@ -145,6 +212,9 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
               </button>
             ))}
           </div>
+          <p className="text-[10px] text-muted-foreground">
+            Select the bias for your main pair in focus today — not a universal market statement.
+          </p>
         </div>
         <div className="space-y-1.5"><Label className="text-xs">Where is price drawing to?</Label><Textarea value={htfNarrative} onChange={e => setHtfNarrative(e.target.value)} rows={2} /></div>
         <div className="space-y-1.5">
@@ -207,8 +277,62 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
                 {p}
               </button>
             ))}
+
+            {/* Custom pairs added inline */}
+            {pairsInFocus
+              .filter((p) => !focusPairs.includes(p))
+              .map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() =>
+                    setPairsInFocus((prev) => prev.filter((x) => x !== p))
+                  }
+                  className="rounded-lg px-3 py-1.5 text-xs font-medium bg-primary text-primary-foreground transition-all"
+                >
+                  {p} ×
+                </button>
+              ))}
+
+            {/* Add Pair pill / inline input */}
+            {showAddPair ? (
+              <input
+                autoFocus
+                type="text"
+                value={newPairInput}
+                onChange={(e) => setNewPairInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleAddPair();
+                  if (e.key === "Escape") {
+                    setShowAddPair(false);
+                    setNewPairInput("");
+                  }
+                }}
+                onBlur={handleAddPair}
+                placeholder="e.g. EURGBP"
+                className="rounded-lg px-3 py-1.5 text-xs font-medium bg-muted text-foreground border border-border outline-none w-28"
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowAddPair(true)}
+                className="rounded-lg px-3 py-1.5 text-xs font-medium bg-muted text-muted-foreground hover:bg-accent border border-dashed border-border transition-all"
+              >
+                + Add pair
+              </button>
+            )}
           </div>
-          <p className="text-[10px] text-muted-foreground">Used for narrative alignment on dashboard.</p>
+          <p className="text-[10px] text-muted-foreground">
+            Used for narrative alignment on dashboard. Tap × to remove a pair.
+          </p>
+          {correlationInsight && (
+            <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 mt-1">
+              <span className="text-warning text-xs mt-0.5">⚠</span>
+              <p className="text-[11px] text-warning leading-relaxed">
+                {correlationInsight}
+              </p>
+            </div>
+          )}
         </div>
         <div className="space-y-1.5"><Label className="text-xs">Confidence Rating</Label>
           <div className="flex items-center gap-1">
