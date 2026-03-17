@@ -44,6 +44,13 @@
  *    the connection drops. Disappears automatically when connectivity is restored.
  *    Combined with the service worker cache, users can still read all their data
  *    from the past 7 days even with no internet.
+ *
+ * iOS NOTE:
+ *    iOS Safari does not support the beforeinstallprompt event — Apple does not
+ *    allow browsers to trigger install dialogs programmatically. Instead we detect
+ *    iOS and show a manual instruction banner guiding the user through the
+ *    Share → Add to Home Screen flow. This banner follows the same "show every
+ *    session until installed" philosophy as the Android prompt.
  */
 
 import { useState, useEffect } from "react";
@@ -58,17 +65,27 @@ interface BeforeInstallPromptEvent extends Event {
 export function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
+  const [showIOSBanner, setShowIOSBanner] = useState(false);
 
   useEffect(() => {
-    // If the app is already running as an installed PWA, never show the prompt
-    const isInstalled =
+    const isIOS =
+      /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+      (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+    const isInStandaloneMode =
       window.matchMedia("(display-mode: standalone)").matches ||
       (navigator as any).standalone === true;
 
-    if (isInstalled) return;
+    // Already installed as PWA — never show anything
+    if (isInStandaloneMode) return;
 
-    // Show the prompt whenever the browser fires beforeinstallprompt.
-    // This fires on every qualifying session as long as the app is not installed.
+    if (isIOS) {
+      // iOS Safari cannot fire beforeinstallprompt so we show manual instructions
+      setShowIOSBanner(true);
+      return;
+    }
+
+    // Android Chrome / desktop — use the native install prompt
     // We do NOT permanently dismiss — the prompt returns on every new session
     // until the user installs. This is intentional: the app is built for daily
     // trading use and works best as a home screen app.
@@ -96,6 +113,72 @@ export function InstallPrompt() {
     setShowPrompt(false);
   };
 
+  const handleIOSDismiss = () => {
+    // Hide for this session only — will reappear next visit if not installed
+    setShowIOSBanner(false);
+  };
+
+  // iOS Safari — show manual installation instructions
+  if (showIOSBanner) {
+    return (
+      <div className="fixed bottom-20 left-4 right-4 z-50 md:left-auto md:right-6 md:w-80">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-lg shadow-black/20">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                <Download className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold">Install DeQuality</p>
+                <p className="text-xs text-muted-foreground">
+                  Add to your home screen for the best trading experience
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={handleIOSDismiss}
+              className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="mt-3 rounded-lg bg-muted px-3 py-2.5 space-y-2">
+            <p className="text-xs font-medium">How to install on iPhone or iPad:</p>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              1. Tap the{" "}
+              <span className="font-semibold text-foreground">Share</span>{" "}
+              button{" "}
+              <span className="font-semibold text-foreground">⎋</span>{" "}
+              at the bottom of Safari
+            </p>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              2. Scroll down and tap{" "}
+              <span className="font-semibold text-foreground">
+                Add to Home Screen
+              </span>
+            </p>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              3. Tap{" "}
+              <span className="font-semibold text-foreground">Add</span>{" "}
+              in the top right corner
+            </p>
+          </div>
+
+          <Button
+            size="sm"
+            variant="ghost"
+            className="mt-3 w-full h-8 text-xs"
+            onClick={handleIOSDismiss}
+          >
+            Got it
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // Android Chrome / desktop — native install prompt
   if (!showPrompt) return null;
 
   return (
