@@ -66,25 +66,78 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
   const queryClient = useQueryClient();
   const today = new Date().toISOString().split("T")[0];
 
-  const [htfBias, setHtfBias] = useState(narrative?.htf_bias || "");
-  const [htfNarrative, setHtfNarrative] = useState(narrative?.htf_narrative || "");
-  const [drawOnLiquidity, setDrawOnLiquidity] = useState(narrative?.draw_on_liquidity || "");
-  const [timeframesReviewed, setTimeframesReviewed] = useState<string[]>((narrative?.timeframes_reviewed as string[]) || []);
-  const [macroTheme, setMacroTheme] = useState(narrative?.macro_theme || "");
-  const [extLiqAbove, setExtLiqAbove] = useState(narrative?.ext_liq_above?.toString() || "");
-  const [extLiqBelow, setExtLiqBelow] = useState(narrative?.ext_liq_below?.toString() || "");
-  const [internalLiquidity, setInternalLiquidity] = useState(narrative?.internal_liquidity || "");
-  const [premiumZone, setPremiumZone] = useState(narrative?.premium_zone?.toString() || "");
-  const [discountZone, setDiscountZone] = useState(narrative?.discount_zone?.toString() || "");
-  const [londonExp, setLondonExp] = useState(narrative?.london_expectations || "");
-  const [nyExp, setNyExp] = useState(narrative?.newyork_expectations || "");
-  const [purgeTime, setPurgeTime] = useState(narrative?.likely_purge_time || "");
-  const [crtRange, setCrtRange] = useState(narrative?.crt_range || "");
-  const [crtManipulation, setCrtManipulation] = useState(narrative?.crt_manipulation_dir || "");
-  const [crtNotes, setCrtNotes] = useState(narrative?.crt_expectations || "");
-  const [confidence, setConfidence] = useState(narrative?.confidence || 0);
-  const [pairsInFocus, setPairsInFocus] = useState<string[]>((narrative?.pairs_in_focus as string[]) || []);
-  const [biasJustification, setBiasJustification] = useState(narrative?.bias_justification || "");
+  const DAILY_DRAFT_KEY = "dq_daily_narrative_draft";
+
+  const savedDraft = !isEditing
+    ? (() => {
+        try {
+          const raw = localStorage.getItem(DAILY_DRAFT_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch {
+          return null;
+        }
+      })()
+    : null;
+
+  const [htfBias, setHtfBias] = useState(
+    narrative?.htf_bias || savedDraft?.htfBias || ""
+  );
+  const [htfNarrative, setHtfNarrative] = useState(
+    narrative?.htf_narrative || savedDraft?.htfNarrative || ""
+  );
+  const [biasJustification, setBiasJustification] = useState(
+    narrative?.bias_justification || savedDraft?.biasJustification || ""
+  );
+  const [drawOnLiquidity, setDrawOnLiquidity] = useState(
+    narrative?.draw_on_liquidity || savedDraft?.drawOnLiquidity || ""
+  );
+  const [timeframesReviewed, setTimeframesReviewed] = useState<string[]>(
+    (narrative?.timeframes_reviewed as string[]) ||
+      savedDraft?.timeframesReviewed ||
+      []
+  );
+  const [macroTheme, setMacroTheme] = useState(
+    narrative?.macro_theme || savedDraft?.macroTheme || ""
+  );
+  const [extLiqAbove, setExtLiqAbove] = useState(
+    narrative?.ext_liq_above?.toString() || savedDraft?.extLiqAbove || ""
+  );
+  const [extLiqBelow, setExtLiqBelow] = useState(
+    narrative?.ext_liq_below?.toString() || savedDraft?.extLiqBelow || ""
+  );
+  const [internalLiquidity, setInternalLiquidity] = useState(
+    narrative?.internal_liquidity || savedDraft?.internalLiquidity || ""
+  );
+  const [premiumZone, setPremiumZone] = useState(
+    narrative?.premium_zone?.toString() || savedDraft?.premiumZone || ""
+  );
+  const [discountZone, setDiscountZone] = useState(
+    narrative?.discount_zone?.toString() || savedDraft?.discountZone || ""
+  );
+  const [londonExp, setLondonExp] = useState(
+    narrative?.london_expectations || savedDraft?.londonExp || ""
+  );
+  const [nyExp, setNyExp] = useState(
+    narrative?.newyork_expectations || savedDraft?.nyExp || ""
+  );
+  const [purgeTime, setPurgeTime] = useState(
+    narrative?.likely_purge_time || savedDraft?.purgeTime || ""
+  );
+  const [crtRange, setCrtRange] = useState(
+    narrative?.crt_range || savedDraft?.crtRange || ""
+  );
+  const [crtManipulation, setCrtManipulation] = useState(
+    narrative?.crt_manipulation_dir || savedDraft?.crtManipulation || ""
+  );
+  const [crtNotes, setCrtNotes] = useState(
+    narrative?.crt_expectations || savedDraft?.crtNotes || ""
+  );
+  const [confidence, setConfidence] = useState(
+    narrative?.confidence || savedDraft?.confidence || 0
+  );
+  const [pairsInFocus, setPairsInFocus] = useState<string[]>(
+    (narrative?.pairs_in_focus as string[]) || savedDraft?.pairsInFocus || []
+  );
   const [showAddPair, setShowAddPair] = useState(false);
   const [newPairInput, setNewPairInput] = useState("");
   const [saving, setSaving] = useState(false);
@@ -99,6 +152,8 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
   })();
 
   useEffect(() => {
+    // Only sync from an existing narrative entry; avoid wiping drafts when creating new
+    if (!narrative) return;
     setHtfBias(narrative?.htf_bias || "");
     setHtfNarrative(narrative?.htf_narrative || "");
     setDrawOnLiquidity(narrative?.draw_on_liquidity || "");
@@ -119,6 +174,23 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
     setPairsInFocus((narrative?.pairs_in_focus as string[]) || []);
     setBiasJustification(narrative?.bias_justification || "");
   }, [narrative]);
+
+  useEffect(() => {
+    if (isEditing) return; // never overwrite draft when editing saved entry
+    const draft = {
+      htfBias, htfNarrative, biasJustification, drawOnLiquidity,
+      timeframesReviewed, macroTheme, extLiqAbove, extLiqBelow, internalLiquidity,
+      premiumZone, discountZone, londonExp, nyExp, purgeTime,
+      crtRange, crtManipulation, crtNotes, confidence, pairsInFocus,
+    };
+    localStorage.setItem(DAILY_DRAFT_KEY, JSON.stringify(draft));
+  }, [
+    htfBias, htfNarrative, biasJustification, drawOnLiquidity,
+    timeframesReviewed, macroTheme, extLiqAbove, extLiqBelow, internalLiquidity,
+    premiumZone, discountZone, londonExp, nyExp, purgeTime,
+    crtRange, crtManipulation, crtNotes, confidence, pairsInFocus,
+    isEditing,
+  ]);
 
   const handleAddPair = () => {
     const formatted = newPairInput.trim().toUpperCase();
@@ -170,6 +242,7 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
         .eq("user_id", user!.id);
     }
 
+    localStorage.removeItem(DAILY_DRAFT_KEY);
     setSaving(false);
     toast.success("Daily narrative saved!");
     queryClient.invalidateQueries({ queryKey: ["daily-narratives"] });
@@ -196,7 +269,7 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
           <Input
             value={macroTheme}
             onChange={e => setMacroTheme(e.target.value)}
-            placeholder='e.g. "USD strength on CPI beat" · "Risk-off, JPY and CHF bid" · "No clear driver, selective setups only"'
+            placeholder="e.g. USD strength on CPI beat — selling GBP and EUR, buying USD pairs"
           />
           <p className="text-[10px] text-muted-foreground">
             Describe the overarching market idea before selecting pairs or bias.
@@ -216,20 +289,20 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
             Select the bias for your main pair in focus today — not a universal market statement.
           </p>
         </div>
-        <div className="space-y-1.5"><Label className="text-xs">Where is price drawing to?</Label><Textarea value={htfNarrative} onChange={e => setHtfNarrative(e.target.value)} rows={2} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Where is price drawing to?</Label><Textarea value={htfNarrative} onChange={e => setHtfNarrative(e.target.value)} rows={2} placeholder="e.g. Price is drawing to buy-side liquidity above last week's high at 1.0950. Expecting a sweep of equal highs before any reversal." /></div>
         <div className="space-y-1.5">
           <Label className="text-xs">Bias Justification</Label>
           <Textarea
             value={biasJustification}
             onChange={e => setBiasJustification(e.target.value)}
             rows={4}
-            placeholder={`Answer these before committing to your bias:\n\n1. What is the last significant HTF swing high or low?\n2. Is price in premium or discount relative to that range?\n3. What structure event confirmed your bias — displacement, BOS, or liquidity sweep?\n\nIf you cannot answer all three, your bias is not ready.`}
+            placeholder={`Answer these before committing to your bias:\n\n1. What is the last significant HTF swing high or low?\n2. Is price currently in premium or discount relative to that range?\n3. What structure event confirmed your bias — displacement, BOS, or liquidity sweep?\n\nIf you cannot answer all three, your bias is not ready.`}
           />
           <p className="text-[10px] text-muted-foreground">
             If you cannot answer all three questions, your bias is not ready.
           </p>
         </div>
-        <div className="space-y-1.5"><Label className="text-xs">Draw on Liquidity</Label><Input value={drawOnLiquidity} onChange={e => setDrawOnLiquidity(e.target.value)} placeholder="e.g. Buy-side at 1.0950" /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Draw on Liquidity</Label><Input value={drawOnLiquidity} onChange={e => setDrawOnLiquidity(e.target.value)} placeholder="e.g. Buy-side at 1.0950 — equal highs from Monday" /></div>
         <div className="space-y-1.5"><Label className="text-xs">HTF Timeframes Reviewed</Label>
           <div className="flex flex-wrap gap-3">
             {htfTimeframes.map((tf) => (
@@ -241,20 +314,20 @@ function DailyNarrativeForm({ narrative, onSaved, onCancel, isEditing }: { narra
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5"><Label className="text-xs">Ext. Liq. Above</Label><Input type="number" value={extLiqAbove} onChange={e => setExtLiqAbove(e.target.value)} /></div>
-          <div className="space-y-1.5"><Label className="text-xs">Ext. Liq. Below</Label><Input type="number" value={extLiqBelow} onChange={e => setExtLiqBelow(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label className="text-xs">Ext. Liq. Above</Label><Input type="number" value={extLiqAbove} onChange={e => setExtLiqAbove(e.target.value)} placeholder="e.g. 1.0950" /></div>
+          <div className="space-y-1.5"><Label className="text-xs">Ext. Liq. Below</Label><Input type="number" value={extLiqBelow} onChange={e => setExtLiqBelow(e.target.value)} placeholder="e.g. 1.0780" /></div>
         </div>
-        <div className="space-y-1.5"><Label className="text-xs">Internal Liquidity / FVGs</Label><Input value={internalLiquidity} onChange={e => setInternalLiquidity(e.target.value)} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Internal Liquidity / FVGs</Label><Input value={internalLiquidity} onChange={e => setInternalLiquidity(e.target.value)} placeholder="e.g. 4H FVG at 1.0870–1.0885, 1H OB at 1.0910" /></div>
         <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5"><Label className="text-xs">Premium Zone</Label><Input type="number" value={premiumZone} onChange={e => setPremiumZone(e.target.value)} /></div>
-          <div className="space-y-1.5"><Label className="text-xs">Discount Zone</Label><Input type="number" value={discountZone} onChange={e => setDiscountZone(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label className="text-xs">Premium Zone</Label><Input type="number" value={premiumZone} onChange={e => setPremiumZone(e.target.value)} placeholder="e.g. 1.0920" /></div>
+          <div className="space-y-1.5"><Label className="text-xs">Discount Zone</Label><Input type="number" value={discountZone} onChange={e => setDiscountZone(e.target.value)} placeholder="e.g. 1.0810" /></div>
         </div>
-        <div className="space-y-1.5"><Label className="text-xs">London Expectation</Label><Textarea value={londonExp} onChange={e => setLondonExp(e.target.value)} rows={2} /></div>
-        <div className="space-y-1.5"><Label className="text-xs">NY Expectation</Label><Textarea value={nyExp} onChange={e => setNyExp(e.target.value)} rows={2} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">London Expectation</Label><Textarea value={londonExp} onChange={e => setLondonExp(e.target.value)} rows={2} placeholder="e.g. Expecting London to sweep Asian session lows around 1.0820 before reversing bullish. Watch for displacement on M15 after 08:00 UTC." /></div>
+        <div className="space-y-1.5"><Label className="text-xs">NY Expectation</Label><Textarea value={nyExp} onChange={e => setNyExp(e.target.value)} rows={2} placeholder="e.g. If London sets the bullish move, NY should continue toward 1.0950. Watch for retracement into London FVG around 1.0860 for continuation entry." /></div>
         <div className="space-y-1.5"><Label className="text-xs">Likely Purge Time</Label><PillSelect options={purgeTimeOptions} value={purgeTime} onChange={setPurgeTime} /></div>
         <div className="space-y-1.5"><Label className="text-xs">Expected Range</Label><PillSelect options={rangeOptions} value={crtRange} onChange={setCrtRange} /></div>
         <div className="space-y-1.5"><Label className="text-xs">Manipulation Direction</Label><PillSelect options={manipulationOptions} value={crtManipulation} onChange={setCrtManipulation} /></div>
-        <div className="space-y-1.5"><Label className="text-xs">CRT Notes</Label><Textarea value={crtNotes} onChange={e => setCrtNotes(e.target.value)} rows={2} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">CRT Notes</Label><Textarea value={crtNotes} onChange={e => setCrtNotes(e.target.value)} rows={2} placeholder="e.g. Asian range forming between 1.0815–1.0840. Expecting London to take the low, then NY to deliver the bullish CRT expansion toward 1.0920." /></div>
         <div className="space-y-1.5">
           <Label className="text-xs">Pairs in Focus Today</Label>
           <div className="flex flex-wrap gap-2">
@@ -358,30 +431,85 @@ function WeeklyReviewForm({ narrative, onSaved, onCancel, isEditing }: { narrati
   const queryClient = useQueryClient();
   const weekStart = (() => { const d = new Date(); d.setDate(d.getDate() - d.getDay() + 1); return d.toISOString().split("T")[0]; })();
 
-  const [htfStory, setHtfStory] = useState(narrative?.htf_story || "");
-  const [weeklyDraw, setWeeklyDraw] = useState(narrative?.weekly_draw_on_liquidity || "");
-  const [bestTradeNotes, setBestTradeNotes] = useState(narrative?.best_trade_notes || "");
-  const [worstTradeNotes, setWorstTradeNotes] = useState(narrative?.worst_trade_notes || "");
-  const [dominantEmotion, setDominantEmotion] = useState(narrative?.dominant_emotion || "");
-  const [emotionsAffected, setEmotionsAffected] = useState(narrative?.emotions_affected === true ? "yes" : narrative?.emotions_affected === false ? "no" : "");
-  const [emotionsExplanation, setEmotionsExplanation] = useState(narrative?.emotions_explanation || "");
-  const [tiltCount, setTiltCount] = useState(narrative?.tilt_count?.toString() || "0");
-  const [tiltDescription, setTiltDescription] = useState(narrative?.tilt_description || "");
-  const [improvement1, setImprovement1] = useState(narrative?.improvement_1 || "");
-  const [improvement2, setImprovement2] = useState(narrative?.improvement_2 || "");
-  const [improvement3, setImprovement3] = useState(narrative?.improvement_3 || "");
-  const [focusRules, setFocusRules] = useState(narrative?.focus_rules || "");
-  const [biasAccuracy, setBiasAccuracy] = useState(narrative?.bias_accuracy || "");
-  const [biasBreakdown, setBiasBreakdown] = useState(narrative?.bias_breakdown || "");
+  const WEEKLY_DRAFT_KEY = "dq_weekly_review_draft";
+
+  const savedWeeklyDraft = !isEditing
+    ? (() => {
+        try {
+          const raw = localStorage.getItem(WEEKLY_DRAFT_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch {
+          return null;
+        }
+      })()
+    : null;
+
+  const [htfStory, setHtfStory] = useState(
+    narrative?.htf_story || savedWeeklyDraft?.htfStory || ""
+  );
+  const [weeklyDraw, setWeeklyDraw] = useState(
+    narrative?.weekly_draw_on_liquidity || savedWeeklyDraft?.weeklyDraw || ""
+  );
+  const [bestTradeNotes, setBestTradeNotes] = useState(
+    narrative?.best_trade_notes || savedWeeklyDraft?.bestTradeNotes || ""
+  );
+  const [worstTradeNotes, setWorstTradeNotes] = useState(
+    narrative?.worst_trade_notes || savedWeeklyDraft?.worstTradeNotes || ""
+  );
+  const [dominantEmotion, setDominantEmotion] = useState(
+    narrative?.dominant_emotion || savedWeeklyDraft?.dominantEmotion || ""
+  );
+  const [emotionsAffected, setEmotionsAffected] = useState(
+    narrative?.emotions_affected === true
+      ? "yes"
+      : narrative?.emotions_affected === false
+      ? "no"
+      : savedWeeklyDraft?.emotionsAffected || ""
+  );
+  const [emotionsExplanation, setEmotionsExplanation] = useState(
+    narrative?.emotions_explanation || savedWeeklyDraft?.emotionsExplanation || ""
+  );
+  const [tiltCount, setTiltCount] = useState(
+    narrative?.tilt_count?.toString() || savedWeeklyDraft?.tiltCount || "0"
+  );
+  const [tiltDescription, setTiltDescription] = useState(
+    narrative?.tilt_description || savedWeeklyDraft?.tiltDescription || ""
+  );
+  const [improvement1, setImprovement1] = useState(
+    narrative?.improvement_1 || savedWeeklyDraft?.improvement1 || ""
+  );
+  const [improvement2, setImprovement2] = useState(
+    narrative?.improvement_2 || savedWeeklyDraft?.improvement2 || ""
+  );
+  const [improvement3, setImprovement3] = useState(
+    narrative?.improvement_3 || savedWeeklyDraft?.improvement3 || ""
+  );
+  const [focusRules, setFocusRules] = useState(
+    narrative?.focus_rules || savedWeeklyDraft?.focusRules || ""
+  );
+  const [biasAccuracy, setBiasAccuracy] = useState(
+    narrative?.bias_accuracy || savedWeeklyDraft?.biasAccuracy || ""
+  );
+  const [biasBreakdown, setBiasBreakdown] = useState(
+    narrative?.bias_breakdown || savedWeeklyDraft?.biasBreakdown || ""
+  );
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    // Only sync from an existing weekly narrative; avoid wiping drafts when creating new
+    if (!narrative) return;
     setHtfStory(narrative?.htf_story || "");
     setWeeklyDraw(narrative?.weekly_draw_on_liquidity || "");
     setBestTradeNotes(narrative?.best_trade_notes || "");
     setWorstTradeNotes(narrative?.worst_trade_notes || "");
     setDominantEmotion(narrative?.dominant_emotion || "");
-    setEmotionsAffected(narrative?.emotions_affected === true ? "yes" : narrative?.emotions_affected === false ? "no" : "");
+    setEmotionsAffected(
+      narrative?.emotions_affected === true
+        ? "yes"
+        : narrative?.emotions_affected === false
+        ? "no"
+        : ""
+    );
     setEmotionsExplanation(narrative?.emotions_explanation || "");
     setTiltCount(narrative?.tilt_count?.toString() || "0");
     setTiltDescription(narrative?.tilt_description || "");
@@ -392,6 +520,23 @@ function WeeklyReviewForm({ narrative, onSaved, onCancel, isEditing }: { narrati
     setBiasAccuracy(narrative?.bias_accuracy || "");
     setBiasBreakdown(narrative?.bias_breakdown || "");
   }, [narrative]);
+
+  useEffect(() => {
+    if (isEditing) return;
+    const draft = {
+      htfStory, weeklyDraw, bestTradeNotes, worstTradeNotes,
+      dominantEmotion, emotionsAffected, emotionsExplanation,
+      tiltCount, tiltDescription, improvement1, improvement2,
+      improvement3, focusRules, biasAccuracy, biasBreakdown,
+    };
+    localStorage.setItem(WEEKLY_DRAFT_KEY, JSON.stringify(draft));
+  }, [
+    htfStory, weeklyDraw, bestTradeNotes, worstTradeNotes,
+    dominantEmotion, emotionsAffected, emotionsExplanation,
+    tiltCount, tiltDescription, improvement1, improvement2,
+    improvement3, focusRules, biasAccuracy, biasBreakdown,
+    isEditing,
+  ]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -415,6 +560,7 @@ function WeeklyReviewForm({ narrative, onSaved, onCancel, isEditing }: { narrati
       const { error } = await supabase.from("weekly_narratives").insert(payload);
       if (error) { toast.error(error.message); setSaving(false); return; }
     }
+    localStorage.removeItem(WEEKLY_DRAFT_KEY);
     setSaving(false);
     toast.success("Weekly review saved!");
     queryClient.invalidateQueries({ queryKey: ["weekly-narratives"] });
@@ -435,7 +581,7 @@ function WeeklyReviewForm({ narrative, onSaved, onCancel, isEditing }: { narrati
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="space-y-1.5"><Label className="text-xs">HTF Weekly Story</Label><Textarea value={htfStory} onChange={e => setHtfStory(e.target.value)} rows={3} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">HTF Weekly Story</Label><Textarea value={htfStory} onChange={e => setHtfStory(e.target.value)} rows={3} placeholder="e.g. DXY showed strength all week, pushing GBPUSD lower from the weekly supply zone at 1.3450. Price delivered into the weekly demand at 1.3180 by Thursday. Narrative was consistent — USD strength playing out as expected from Monday's analysis." /></div>
         <div className="space-y-1.5">
           <Label className="text-xs">How accurate was your HTF bias this week?</Label>
           <div className="flex gap-2">
@@ -467,13 +613,13 @@ function WeeklyReviewForm({ narrative, onSaved, onCancel, isEditing }: { narrati
               value={biasBreakdown}
               onChange={e => setBiasBreakdown(e.target.value)}
               rows={3}
-              placeholder="Be specific — was it the wrong timeframe, a missed structure shift, a liquidity sweep you didn't account for?"
+              placeholder="e.g. I was looking for bullish continuation but missed the daily structure shift on Monday. The weekly candle had already closed bearish below the previous low — I should have seen the bias had changed before building a bullish narrative."
             />
           </div>
         )}
-        <div className="space-y-1.5"><Label className="text-xs">Weekly Draw on Liquidity</Label><Input value={weeklyDraw} onChange={e => setWeeklyDraw(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label className="text-xs">Best Trade Notes</Label><Textarea value={bestTradeNotes} onChange={e => setBestTradeNotes(e.target.value)} rows={2} /></div>
-        <div className="space-y-1.5"><Label className="text-xs">Worst Trade / Mistake</Label><Textarea value={worstTradeNotes} onChange={e => setWorstTradeNotes(e.target.value)} rows={2} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Weekly Draw on Liquidity</Label><Input value={weeklyDraw} onChange={e => setWeeklyDraw(e.target.value)} placeholder="e.g. Sell-side below equal lows at 1.3180 — taken by Thursday" /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Best Trade Notes</Label><Textarea value={bestTradeNotes} onChange={e => setBestTradeNotes(e.target.value)} rows={2} placeholder="e.g. Wednesday GBPUSD sell from 4H FVG at 1.3380. Waited for M15 CHoCH confirmation, entered clean, held for 120 pips to TP. Followed the plan exactly, no adjustments." /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Worst Trade / Mistake</Label><Textarea value={worstTradeNotes} onChange={e => setWorstTradeNotes(e.target.value)} rows={2} placeholder="e.g. Friday EURUSD buy — entered without HTF confirmation, ignored the bearish daily structure. Emotional entry after missing the earlier move. Lost 35 pips. Should not have taken it." /></div>
         <div className="space-y-1.5">
           <Label className="text-xs">Dominant Emotion This Week</Label>
           <div className="flex flex-wrap gap-2">
@@ -504,15 +650,15 @@ function WeeklyReviewForm({ narrative, onSaved, onCancel, isEditing }: { narrati
             ))}
           </div>
         </div>
-        {emotionsAffected === "yes" && <Textarea value={emotionsExplanation} onChange={e => setEmotionsExplanation(e.target.value)} placeholder="Explain..." rows={2} />}
+        {emotionsAffected === "yes" && <Textarea value={emotionsExplanation} onChange={e => setEmotionsExplanation(e.target.value)} placeholder="e.g. After two losses on Tuesday I felt frustrated and took a third trade without a proper setup to recover the loss. The emotional state made me ignore my rules." rows={2} />}
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5"><Label className="text-xs">Tilt Count</Label><Input type="number" value={tiltCount} onChange={e => setTiltCount(e.target.value)} /></div>
-          <div className="space-y-1.5"><Label className="text-xs">Tilt Description</Label><Input value={tiltDescription} onChange={e => setTiltDescription(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label className="text-xs">Tilt Description</Label><Input value={tiltDescription} onChange={e => setTiltDescription(e.target.value)} placeholder="e.g. Revenge traded after stop out on Tuesday, doubled size on next trade" /></div>
         </div>
-        <div className="space-y-1.5"><Label className="text-xs">Improvement 1</Label><Input value={improvement1} onChange={e => setImprovement1(e.target.value)} placeholder="I will specifically improve..." /></div>
-        <div className="space-y-1.5"><Label className="text-xs">Improvement 2</Label><Input value={improvement2} onChange={e => setImprovement2(e.target.value)} placeholder="I will specifically improve..." /></div>
-        <div className="space-y-1.5"><Label className="text-xs">Improvement 3</Label><Input value={improvement3} onChange={e => setImprovement3(e.target.value)} placeholder="I will specifically improve..." /></div>
-        <div className="space-y-1.5"><Label className="text-xs">Rules to Focus On</Label><Textarea value={focusRules} onChange={e => setFocusRules(e.target.value)} rows={2} /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Improvement 1</Label><Input value={improvement1} onChange={e => setImprovement1(e.target.value)} placeholder="e.g. I will wait for M15 CHoCH confirmation before every entry, no exceptions" /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Improvement 2</Label><Input value={improvement2} onChange={e => setImprovement2(e.target.value)} placeholder="e.g. I will check DXY bias before logging any USD pair trade" /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Improvement 3</Label><Input value={improvement3} onChange={e => setImprovement3(e.target.value)} placeholder="e.g. I will stop trading after two consecutive losses in a session" /></div>
+        <div className="space-y-1.5"><Label className="text-xs">Rules to Focus On</Label><Textarea value={focusRules} onChange={e => setFocusRules(e.target.value)} rows={2} placeholder="e.g. No trades without HTF confirmation. Risk maximum 1% per trade. No trading during high-impact news. Always set SL before entry." /></div>
         <Button className="w-full h-11" onClick={handleSave} disabled={saving}>
           {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {isEditing ? "Save Changes" : "Save Weekly Review"}

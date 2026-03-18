@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,10 +10,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 
+const MISSED_DRAFT_KEY = "dq_missed_trade_draft";
+
 const pairs = ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "NZD/USD", "EUR/GBP", "GBP/JPY", "XAU/USD", "NAS100", "US30", "SPX500"];
 const sessions = ["London", "New York", "Asian", "Other"];
 const strategies = ["CRT", "SMC", "Supply & Demand", "Breakout", "Reversal", "Pullback", "Custom"];
-const skipReasons = ["Fear", "Not at screen", "Rule-based skip", "Hesitation", "Overleveraged", "Other"];
+const skipReasons = ["Fear", "Not at screen", "Rule-based skip", "Indecision", "Overleveraged", "Setup not confirmed", "Other"];
 const outcomes = ["Setup won", "Setup lost", "No move", "Still playing out", "Unsure"];
 
 function PillSelector({ options, value, onChange }: { options: string[]; value: string; onChange: (v: string) => void }) {
@@ -43,12 +45,28 @@ export default function MissedTrade() {
   const { user } = useAuth();
   const [saving, setSaving] = useState(false);
 
-  const [pair, setPair] = useState("");
-  const [session, setSession] = useState("");
-  const [strategy, setStrategy] = useState("");
-  const [missedReason, setMissedReason] = useState("");
-  const [missedOutcome, setMissedOutcome] = useState("");
-  const [notes, setNotes] = useState("");
+  // Restore draft from localStorage on mount
+  const savedDraft = (() => {
+    try {
+      const raw = localStorage.getItem(MISSED_DRAFT_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const [pair, setPair] = useState(savedDraft?.pair || "");
+  const [session, setSession] = useState(savedDraft?.session || "");
+  const [strategy, setStrategy] = useState(savedDraft?.strategy || "");
+  const [missedReason, setMissedReason] = useState(savedDraft?.missedReason || "");
+  const [missedOutcome, setMissedOutcome] = useState(savedDraft?.missedOutcome || "");
+  const [notes, setNotes] = useState(savedDraft?.notes || "");
+
+  // Save draft to localStorage whenever any field changes
+  useEffect(() => {
+    const draft = { pair, session, strategy, missedReason, missedOutcome, notes };
+    localStorage.setItem(MISSED_DRAFT_KEY, JSON.stringify(draft));
+  }, [pair, session, strategy, missedReason, missedOutcome, notes]);
 
   const handleSave = async () => {
     if (!pair || !session || !strategy) {
@@ -73,10 +91,14 @@ export default function MissedTrade() {
       console.error("[MissedTrade] save error:", error);
       toast.error("Failed to save. Please try again.");
     } else {
+      // Clear draft on successful save
+      localStorage.removeItem(MISSED_DRAFT_KEY);
       toast.success("Missed trade logged.");
       navigate("/journal");
     }
   };
+
+  const hasDraft = pair || session || strategy || missedReason || missedOutcome || notes;
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-4 md:p-6">
@@ -84,10 +106,27 @@ export default function MissedTrade() {
         <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <div>
+        <div className="flex-1">
           <h1 className="text-2xl font-bold tracking-tight">Missed Trade</h1>
           <p className="text-sm text-muted-foreground">Log a setup you didn't take</p>
         </div>
+        {hasDraft && (
+          <button
+            type="button"
+            onClick={() => {
+              localStorage.removeItem(MISSED_DRAFT_KEY);
+              setPair("");
+              setSession("");
+              setStrategy("");
+              setMissedReason("");
+              setMissedOutcome("");
+              setNotes("");
+            }}
+            className="text-xs text-muted-foreground hover:text-destructive transition-colors"
+          >
+            Clear draft
+          </button>
+        )}
       </div>
 
       <Card className="border-border">
@@ -125,7 +164,12 @@ export default function MissedTrade() {
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">Notes (optional)</Label>
-            <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Any additional context..." rows={3} />
+            <Textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="e.g. I saw the setup forming on GBPUSD during London open — clean CRT with a sweep of Asian lows — but hesitated because I had already taken two trades earlier. In hindsight the setup was valid and would have hit TP. Next time I need to trust the structure if it meets my criteria regardless of earlier results."
+              rows={4}
+            />
           </div>
         </CardContent>
       </Card>

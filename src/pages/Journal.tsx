@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils";
 import { TradeEditModal } from "@/components/journal/TradeEditModal";
 
 const PAGE_SIZE = 20;
+const TRADE_DRAFT_KEY = "dq_new_trade_draft";
+const MISSED_DRAFT_KEY = "dq_missed_trade_draft";
 
 export default function Journal() {
   const navigate = useNavigate();
@@ -21,6 +23,37 @@ export default function Journal() {
   const [editingTrade, setEditingTrade] = useState<any>(null);
   const [allLimit, setAllLimit] = useState(PAGE_SIZE);
   const [missedLimit, setMissedLimit] = useState(PAGE_SIZE);
+
+  // If there's an in-progress New Trade draft, send the user back to the New Trade form
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(TRADE_DRAFT_KEY);
+      if (raw) {
+        navigate("/journal/new", { replace: true });
+        return;
+      }
+    } catch {
+      // ignore localStorage access issues
+    }
+  }, [navigate]);
+
+  // If there's an in-progress Missed Trade draft, send the user back to the Missed Trade form
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(MISSED_DRAFT_KEY);
+      if (raw) {
+        const draft = JSON.parse(raw);
+        // Only redirect if the draft has meaningful content
+        const hasMeaningfulContent = draft.pair || draft.session || draft.strategy;
+        if (hasMeaningfulContent) {
+          navigate("/journal/missed", { replace: true });
+          return;
+        }
+      }
+    } catch {
+      // ignore localStorage access issues
+    }
+  }, [navigate]);
 
   // Fetch all trades count
   const { data: allCount } = useQuery({
@@ -65,7 +98,6 @@ export default function Journal() {
   const currentTrades = showMissedOnly ? displayedMissed : displayedAll;
   const currentTotal = showMissedOnly ? (missedCount || missedTrades.length) : (allCount || allTrades.length);
   const currentShowing = showMissedOnly ? displayedMissed.length : displayedAll.length;
-  const currentLimit = showMissedOnly ? missedLimit : allLimit;
   const hasMore = currentShowing < (showMissedOnly ? missedTrades.length : allTrades.length);
 
   const narrativeStrengthDot = (strength: string | null) => {

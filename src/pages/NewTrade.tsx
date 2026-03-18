@@ -28,6 +28,8 @@ const entryQualities = ["Precise", "Acceptable", "Poor"];
 const exitQualities = ["At target", "Early", "Late", "Stopped out"];
 const resultOptions = ["Win", "Loss", "Breakeven"];
 
+const TRADE_DRAFT_KEY = "dq_new_trade_draft";
+
 function PillSelector({ options, value, onChange, colorMap }: {
   options: string[];
   value: string;
@@ -147,6 +149,31 @@ export function TradeFormContent({
         ))}
       </div>
 
+      {Object.values(data).some(v => v !== "" && v !== "10000" && v !== "1") && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              localStorage.removeItem(TRADE_DRAFT_KEY);
+              setData({
+                pair: "", session: "",
+                tradeDate: new Date().toISOString().split("T")[0],
+                tradeTime: "", direction: "", strategy: "", entryType: "",
+                narrativeStrength: "", htfBias: "", linkedToNarrative: "",
+                accountSize: "10000", riskPercent: "1", stopLoss: "",
+                result: "", resultR: "", pnl: "", validSetup: "",
+                followedPlan: "", entryQuality: "", exitQuality: "",
+                emotionBefore: "", emotionDuring: "", notes: "",
+              });
+              setStep(0);
+            }}
+            className="text-xs text-muted-foreground hover:text-destructive transition-colors"
+          >
+            Clear draft
+          </button>
+        </div>
+      )}
+
       <motion.div key={step} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.2 }}>
         {step === 0 && (
           <Card className="border-border">
@@ -254,13 +281,45 @@ export default function NewTrade() {
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState(0);
 
-  const [data, setData] = useState<TradeFormData>({
-    pair: "", session: "", linkedToNarrative: "", tradeDate: new Date().toISOString().split("T")[0], tradeTime: "",
-    direction: "", strategy: "", entryType: "", narrativeStrength: "", htfBias: "",
-    accountSize: "10000", riskPercent: "1", stopLoss: "", result: "", resultR: "", pnl: "",
-    validSetup: "", followedPlan: "", entryQuality: "", exitQuality: "",
-    emotionBefore: "", emotionDuring: "", notes: "",
+  const [data, setData] = useState<TradeFormData>(() => {
+    try {
+      const raw = localStorage.getItem(TRADE_DRAFT_KEY);
+      if (raw) {
+        const draft = JSON.parse(raw);
+        return {
+          ...draft,
+          // Always use today's date even if the draft is from a previous day
+          tradeDate: new Date().toISOString().split("T")[0],
+        };
+      }
+    } catch {
+      // ignore parse errors
+    }
+    return {
+      pair: "", session: "",
+      tradeDate: new Date().toISOString().split("T")[0],
+      tradeTime: "", direction: "", strategy: "", entryType: "",
+      narrativeStrength: "", htfBias: "", linkedToNarrative: "",
+      accountSize: "10000", riskPercent: "1", stopLoss: "",
+      result: "", resultR: "", pnl: "", validSetup: "",
+      followedPlan: "", entryQuality: "", exitQuality: "",
+      emotionBefore: "", emotionDuring: "", notes: "",
+    };
   });
+
+  useEffect(() => {
+    const hasMeaningfulData = Object.entries(data).some(([key, value]) => {
+      if (key === "accountSize" && value === "10000") return false;
+      if (key === "riskPercent" && value === "1") return false;
+      return value !== "";
+    });
+
+    if (!hasMeaningfulData) {
+      localStorage.removeItem(TRADE_DRAFT_KEY);
+    } else {
+      localStorage.setItem(TRADE_DRAFT_KEY, JSON.stringify(data));
+    }
+  }, [data]);
 
   const dollarRisk = (parseFloat(data.accountSize || "0") * parseFloat(data.riskPercent || "0")) / 100;
   const positionSize = data.stopLoss ? (dollarRisk / parseFloat(data.stopLoss)).toFixed(2) : null;
@@ -303,6 +362,7 @@ export default function NewTrade() {
       }
       queryClient.invalidateQueries({ queryKey: ["trades"] });
       toast.success("Trade logged.");
+      localStorage.removeItem(TRADE_DRAFT_KEY);
       navigate("/journal");
     }
   };
