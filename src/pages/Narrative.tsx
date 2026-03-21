@@ -549,8 +549,7 @@ function WeeklyReviewForm({ narrative, onSaved, onCancel, isEditing }: {
     setTimeout(() => { savedRef.current = false; }, 500);
   };
 
-  console.log("[Render] displayedDaily:", displayedDaily?.map((n: any) => ({ id: n.id, bias: n.htf_bias })));
-
+  
   return (
     <Card className="border-border">
       <CardHeader className="pb-3">
