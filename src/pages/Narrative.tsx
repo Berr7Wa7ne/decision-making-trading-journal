@@ -823,8 +823,6 @@ export default function Narrative() {
   const hasDailyMore = displayedDaily.length < (dailyNarratives?.length || 0);
   const hasWeeklyMore = displayedWeekly.length < (weeklyNarratives?.length || 0);
 
-  console.log("[Render] displayedDaily:", displayedDaily?.map((n: any) => ({ id: n.id, bias: n.htf_bias })));
-
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-6">
       <div>
