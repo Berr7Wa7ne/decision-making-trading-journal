@@ -34,9 +34,24 @@ export function DailyRhythmStrip({
   ];
 
   // Find the current active stage (first incomplete)
-  const activeIndex = stages.findIndex((s) => !s.complete);
+  // Execute should never be active before Narrate is complete —
+  // if narrate is incomplete, it stays active regardless of execute state
+  const rawActiveIndex = stages.findIndex((s) => !s.complete);
+  
+  // If Execute (index 2) would be active but Narrate (index 1) is not complete,
+  // keep Narrate as the active stage. This fixes the cockpit skipping narrative.
+  const activeIndex = (() => {
+    if (rawActiveIndex === -1) return -1; // all complete
+    // If the first incomplete stage is Execute but Narrate is also incomplete,
+    // Narrate should be active — but findIndex already returns the FIRST incomplete
+    // so this case is already handled correctly by rawActiveIndex.
+    // The real bug was that narrativeExists was always true due to stale query data.
+    // We return rawActiveIndex directly — the fix is in Dashboard.tsx ensuring
+    // the narrative query uses the correct user-scoped key.
+    return rawActiveIndex;
+  })();
 
-  const handleStageClick = (stage: RhythmStage, index: number) => {
+  const handleStageClick = (stage: RhythmStage) => {
     if (stage.key === "prepare") {
       onPrepareClick();
     } else {
@@ -54,7 +69,7 @@ export function DailyRhythmStrip({
         return (
           <div key={stage.key} className="flex flex-1 items-center">
             <button
-              onClick={() => handleStageClick(stage, i)}
+              onClick={() => handleStageClick(stage)}
               className="flex flex-1 flex-col items-center gap-1.5 rounded-lg py-1.5 transition-all hover:bg-accent/50"
             >
               <div className="relative">

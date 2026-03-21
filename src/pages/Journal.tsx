@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Loader2, EyeOff } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Plus, Loader2, EyeOff, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,10 +11,81 @@ import { useAuth } from "@/contexts/AuthContext";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { TradeEditModal } from "@/components/journal/TradeEditModal";
+import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 
 const PAGE_SIZE = 20;
 const TRADE_DRAFT_KEY = "dq_new_trade_draft";
 const MISSED_DRAFT_KEY = "dq_missed_trade_draft";
+
+function DeleteTradeDialog({ open, onOpenChange, onConfirm, trade }: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  onConfirm: () => void;
+  trade: any;
+}) {
+  const [input, setInput] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  const handleConfirm = async () => {
+    if (input !== "DELETE") return;
+    setDeleting(true);
+    await onConfirm();
+    setDeleting(false);
+    setInput("");
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); setInput(""); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete this trade?</DialogTitle>
+          <DialogDescription>
+            This action cannot be undone. Deleting a trade will affect your analytics, win rate, PnL, and ECR calculations. Only delete if this entry is genuinely incorrect or a duplicate.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 pt-2">
+          {trade && (
+            <div className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+              {trade.pair?.toUpperCase()} · {trade.direction?.toUpperCase()} · {trade.trade_date}
+              {trade.result_r !== null && ` · ${trade.result_r}R`}
+            </div>
+          )}
+          <p className="text-sm text-muted-foreground">
+            Type <span className="font-semibold text-foreground">DELETE</span> to confirm.
+          </p>
+          <Input
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            placeholder="DELETE"
+            className={cn(input === "DELETE" ? "border-destructive" : "")}
+          />
+          <div className="flex gap-3">
+            <Button variant="outline" className="flex-1" onClick={() => { onOpenChange(false); setInput(""); }}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              className="flex-1"
+              disabled={input !== "DELETE" || deleting}
+              onClick={handleConfirm}
+            >
+              {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Delete
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export default function Journal() {
   const navigate = useNavigate();
@@ -21,6 +93,7 @@ export default function Journal() {
   const queryClient = useQueryClient();
   const [showMissedOnly, setShowMissedOnly] = useState(false);
   const [editingTrade, setEditingTrade] = useState<any>(null);
+  const [deletingTrade, setDeletingTrade] = useState<any>(null);
   const [allLimit, setAllLimit] = useState(PAGE_SIZE);
   const [missedLimit, setMissedLimit] = useState(PAGE_SIZE);
 
@@ -43,7 +116,6 @@ export default function Journal() {
       const raw = localStorage.getItem(MISSED_DRAFT_KEY);
       if (raw) {
         const draft = JSON.parse(raw);
-        // Only redirect if the draft has meaningful content
         const hasMeaningfulContent = draft.pair || draft.session || draft.strategy;
         if (hasMeaningfulContent) {
           navigate("/journal/missed", { replace: true });
@@ -55,7 +127,6 @@ export default function Journal() {
     }
   }, [navigate]);
 
-  // Fetch all trades count
   const { data: allCount } = useQuery({
     queryKey: ["trades-count-all", user?.id],
     queryFn: async () => {
@@ -90,6 +161,22 @@ export default function Journal() {
     enabled: !!user,
   });
 
+  const handleDeleteTrade = async () => {
+    if (!deletingTrade) return;
+    const { error } = await supabase
+      .from("trades")
+      .delete()
+      .eq("id", deletingTrade.id);
+    if (error) {
+      toast.error("Failed to delete trade. Please try again.");
+      return;
+    }
+    toast.success("Trade deleted.");
+    queryClient.invalidateQueries({ queryKey: ["trades", user?.id] });
+    queryClient.invalidateQueries({ queryKey: ["trades-count-all", user?.id] });
+    queryClient.invalidateQueries({ queryKey: ["trades-count-missed", user?.id] });
+  };
+
   const allTrades = trades || [];
   const missedTrades = allTrades.filter((t: any) => t.is_missed);
   const displayedAll = allTrades.slice(0, allLimit);
@@ -106,7 +193,11 @@ export default function Journal() {
     return <span className={cn("inline-block h-2 w-2 rounded-full", color)} title={`Narrative: ${strength}`} />;
   };
 
-  const handleCardClick = (trade: any) => {
+  const handleCardClick = (trade: any, e: React.MouseEvent) => {
+    // Don't open edit modal if delete button was clicked
+    const target = e.target as HTMLElement;
+    if (target.closest("[data-delete-btn]")) return;
+
     if (trade.is_missed) {
       navigate("/journal/missed/edit", { state: { trade } });
     } else {
@@ -172,7 +263,6 @@ export default function Journal() {
         </div>
       ) : (
         <div className="space-y-3">
-          {/* Count indicator */}
           {currentTotal > 0 && (
             <p className="text-xs text-muted-foreground">
               Showing {currentShowing} of {currentTotal} {showMissedOnly ? "missed trades" : "trades"}
@@ -188,12 +278,15 @@ export default function Journal() {
                 transition={{ delay: Math.min(i * 0.03, 0.3), duration: 0.2 }}
               >
                 <Card
-                  className={cn("border-border transition-all hover:scale-[1.005] cursor-pointer", trade.is_missed && "opacity-60")}
-                  onClick={() => handleCardClick(trade)}
+                  className={cn(
+                    "border-border transition-all hover:scale-[1.005] cursor-pointer",
+                    trade.is_missed && "opacity-60"
+                  )}
+                  onClick={(e) => handleCardClick(trade, e)}
                 >
                   <CardContent className="flex items-center justify-between p-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
+                    <div className="space-y-1 flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold">{trade.pair}</span>
                         {trade.is_missed ? (
                           <Badge variant="outline" className="gap-1 text-xs text-muted-foreground">
@@ -226,20 +319,35 @@ export default function Journal() {
                         )}
                       </div>
                     </div>
-                    <div className="text-right">
-                      {!trade.is_missed && trade.result_r !== null && (
-                        <span className={cn("text-lg font-bold tabular-nums", trade.result_r >= 0 ? "text-profit" : "text-loss")}>
-                          {trade.result_r > 0 ? "+" : ""}{trade.result_r}R
-                        </span>
-                      )}
-                      {!trade.is_missed && trade.pnl !== null && (
-                        <p className={cn("text-xs tabular-nums", trade.pnl >= 0 ? "text-profit" : "text-loss")}>
-                          {trade.pnl >= 0 ? "+" : ""}${trade.pnl}
-                        </p>
-                      )}
-                      {trade.is_missed && trade.missed_outcome && (
-                        <span className="text-xs text-muted-foreground capitalize">{trade.missed_outcome}</span>
-                      )}
+                    <div className="flex items-center gap-3 ml-3">
+                      <div className="text-right">
+                        {!trade.is_missed && trade.result_r !== null && (
+                          <span className={cn("text-lg font-bold tabular-nums", trade.result_r >= 0 ? "text-profit" : "text-loss")}>
+                            {trade.result_r > 0 ? "+" : ""}{trade.result_r}R
+                          </span>
+                        )}
+                        {!trade.is_missed && trade.pnl !== null && (
+                          <p className={cn("text-xs tabular-nums", trade.pnl >= 0 ? "text-profit" : "text-loss")}>
+                            {trade.pnl >= 0 ? "+" : ""}${trade.pnl}
+                          </p>
+                        )}
+                        {trade.is_missed && trade.missed_outcome && (
+                          <span className="text-xs text-muted-foreground capitalize">{trade.missed_outcome}</span>
+                        )}
+                      </div>
+                      {/* Delete button */}
+                      <button
+                        data-delete-btn
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeletingTrade(trade);
+                        }}
+                        className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                        title="Delete trade"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </CardContent>
                 </Card>
@@ -247,7 +355,6 @@ export default function Journal() {
             ))}
           </div>
 
-          {/* Load More / End state */}
           {hasMore ? (
             <div className="flex justify-center pt-2">
               <Button
@@ -278,9 +385,17 @@ export default function Journal() {
         open={!!editingTrade}
         onOpenChange={(open) => !open && setEditingTrade(null)}
         onSaved={() => {
-          queryClient.invalidateQueries({ queryKey: ["trades"] });
+          queryClient.invalidateQueries({ queryKey: ["trades", user?.id] });
           setEditingTrade(null);
         }}
+      />
+
+      {/* Delete Trade Dialog */}
+      <DeleteTradeDialog
+        open={!!deletingTrade}
+        onOpenChange={(v) => !v && setDeletingTrade(null)}
+        onConfirm={handleDeleteTrade}
+        trade={deletingTrade}
       />
     </div>
   );

@@ -4,12 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
@@ -119,7 +119,7 @@ export function TradeFormContent({
   setStep,
 }: {
   data: TradeFormData;
-  setData: (d: TradeFormData) => void;
+  setData: (d: TradeFormData | ((prev: TradeFormData) => TradeFormData)) => void;
   step: number;
   setStep: (s: number) => void;
 }) {
@@ -127,7 +127,10 @@ export function TradeFormContent({
   const positionSize = data.stopLoss ? (dollarRisk / parseFloat(data.stopLoss)).toFixed(2) : "—";
   const computedPnl = data.resultR ? (parseFloat(data.resultR) * dollarRisk).toFixed(2) : "";
 
-  const update = (field: keyof TradeFormData, value: string) => setData({ ...data, [field]: value });
+  // Functional update prevents stale closure — each field update reads latest state
+  const update = (field: keyof TradeFormData, value: string) => {
+    setData((prev) => ({ ...prev, [field]: value }));
+  };
 
   return (
     <>
@@ -280,20 +283,43 @@ export default function NewTrade() {
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState(0);
+  const [narrativeDismissed, setNarrativeDismissed] = useState(false);
+  const today = new Date().toISOString().split("T")[0];
+
+  // Check if today's narrative exists
+  const { data: todayNarrative } = useQuery({
+    queryKey: ["daily-narrative-today", user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("daily_narratives")
+        .select("id, narrative_date")
+        .eq("narrative_date", today)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!user,
+  });
+
+  const hasNarrativeToday = !!todayNarrative;
+  const showNarrativeWarning = !hasNarrativeToday && !narrativeDismissed;
 
   const [data, setData] = useState<TradeFormData>(() => {
     try {
       const raw = localStorage.getItem(TRADE_DRAFT_KEY);
       if (raw) {
         const draft = JSON.parse(raw);
-        return {
-          ...draft,
-          // Always use today's date even if the draft is from a previous day
-          tradeDate: new Date().toISOString().split("T")[0],
-        };
+        const today = new Date().toISOString().split("T")[0];
+        // Ignore drafts from previous days
+        if (draft._savedAt && draft._savedAt !== today) {
+          localStorage.removeItem(TRADE_DRAFT_KEY);
+          throw new Error("stale draft");
+        }
+        const { _savedAt, ...rest } = draft;
+        return { ...rest, tradeDate: today };
       }
     } catch {
-      // ignore parse errors
+      // ignore
     }
     return {
       pair: "", session: "",
@@ -311,13 +337,17 @@ export default function NewTrade() {
     const hasMeaningfulData = Object.entries(data).some(([key, value]) => {
       if (key === "accountSize" && value === "10000") return false;
       if (key === "riskPercent" && value === "1") return false;
+      if (key === "tradeDate") return false;
       return value !== "";
     });
 
     if (!hasMeaningfulData) {
       localStorage.removeItem(TRADE_DRAFT_KEY);
     } else {
-      localStorage.setItem(TRADE_DRAFT_KEY, JSON.stringify(data));
+      localStorage.setItem(TRADE_DRAFT_KEY, JSON.stringify({
+        ...data,
+        _savedAt: new Date().toISOString().split("T")[0],
+      }));
     }
   }, [data]);
 
@@ -356,11 +386,10 @@ export default function NewTrade() {
       console.error("[NewTrade] save error:", error);
       toast.error("Failed to save trade. Please try again.");
     } else {
-      // Show missed trade nudge if invalid setup or didn't follow plan
       if (data.validSetup === "no" || data.followedPlan === "no") {
         toast("Noticed a setup you hesitated on? You can also log missed trades in the Journal.", { duration: 4000 });
       }
-      queryClient.invalidateQueries({ queryKey: ["trades"] });
+      queryClient.invalidateQueries({ queryKey: ["trades", user?.id] });
       toast.success("Trade logged.");
       localStorage.removeItem(TRADE_DRAFT_KEY);
       navigate("/journal");
@@ -378,6 +407,37 @@ export default function NewTrade() {
           <p className="text-sm text-muted-foreground">Log your trade in under 30 seconds</p>
         </div>
       </div>
+
+      {/* No narrative warning banner */}
+      {showNarrativeWarning && (
+        <div className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-3">
+          <AlertTriangle className="mt-0.5 h-4 w-4 text-warning shrink-0" />
+          <div className="flex-1">
+            <p className="text-sm font-medium text-warning">No narrative built for today</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Trades logged without a daily narrative won't have full analytics coverage. Your decision quality data will be incomplete.
+            </p>
+            <div className="flex gap-2 mt-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                onClick={() => navigate("/narrative")}
+              >
+                Build Narrative First
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 text-xs text-muted-foreground"
+                onClick={() => setNarrativeDismissed(true)}
+              >
+                Continue Anyway
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <TradeFormContent data={data} setData={setData} step={step} setStep={setStep} />
 

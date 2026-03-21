@@ -44,26 +44,30 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
         .select("*")
         .eq("user_id", user!.id)
         .maybeSingle();
-      // merge with existing cache so missing fields don't wipe out truthy values
+
+      // Merge with existing cache so partial updates don't wipe truthy values
       const old = queryClient.getQueryData(["profile", user?.id]) as any;
       const merged = { ...old, ...data };
+
       console.log(
-        "[OnboardingGate] raw fetch from Supabase:",
+        "[OnboardingGate] fetched from DB:",
         JSON.stringify(data),
-        "| old cache:",
-        JSON.stringify(old),
-        "-> merged:",
-        JSON.stringify(merged),
-        "| welcome_banner_dismissed:",
-        (merged as any)?.welcome_banner_dismissed
+        "| merged with cache:",
+        JSON.stringify(merged)
       );
+
       return merged;
     },
     enabled: !!user,
-    staleTime: 30000, // treat profile as fresh for 30 seconds after any update
+    // Treat profile as fresh for 30 seconds to prevent background refetch
+    // racing with the onboarding save and re-triggering the onboarding redirect
+    staleTime: 30000,
   });
 
-  // If we fetched the profile but full_name is missing, try to backfill it from the auth metadata.
+  // If the profile exists but full_name is missing, try to backfill it from
+  // Supabase auth metadata as a safety net. This handles the edge case where
+  // the email verification link opened in a new tab and localStorage was not
+  // available to carry the name through to Onboarding.tsx.
   React.useEffect(() => {
     if (
       user &&
@@ -72,16 +76,15 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
       (user.user_metadata as any)?.full_name
     ) {
       console.log(
-        "[OnboardingGate] backfilling full_name from metadata",
+        "[OnboardingGate] backfilling full_name from auth metadata:",
         (user.user_metadata as any).full_name
       );
       supabase
         .from("profiles")
         .update({ full_name: (user.user_metadata as any).full_name } as any)
         .eq("user_id", user.id)
-        .then(({ data, error }) => {
-          console.log("[OnboardingGate] full_name patch result:", data, "error:", error);
-          if (data) {
+        .then(({ error }) => {
+          if (!error) {
             queryClient.setQueryData(["profile", user.id], (old: any) => ({
               ...old,
               full_name: (user.user_metadata as any).full_name,
@@ -89,9 +92,9 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
           }
         });
     }
-  }, [user, profile, queryClient]);
+  }, [user, profile]);
 
-  // Show spinner while auth or profile is loading — never redirect before confirmed data
+  // Show spinner while auth or profile is resolving
   if (authLoading || (user && profileLoading)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
@@ -100,26 +103,27 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
     );
   }
 
+  // Not logged in — send to login
   if (!user) return <Navigate to="/auth/login" replace />;
 
-  // Log for debugging value read by gate
-  console.log("[OnboardingGate] profileLoading:", profileLoading, "profile:", profile, "onboarding_complete:", (profile as any)?.onboarding_complete);
+  // Profile not yet loaded — send to onboarding
+  if (!profile) {
+    console.log("[OnboardingGate] no profile found — redirecting to onboarding");
+    return <Navigate to="/auth/onboarding" replace />;
+  }
 
-  // Determine onboarding_complete value explicitly
   const onboardingComplete = (profile as any)?.onboarding_complete;
 
-  // Only redirect if we have a profile AND onboarding_complete is explicitly false
-  // If the field is undefined/missing, wait — do not redirect
-  if (!profile) {
-    return <Navigate to="/auth/onboarding" replace />;
-  }
+  console.log("[OnboardingGate] onboarding_complete:", onboardingComplete);
 
+  // Only redirect to onboarding if explicitly false.
+  // null, undefined, or true all pass through — this prevents a race condition
+  // where a freshly created profile row is read before onboarding_complete
+  // has been written, causing an infinite onboarding loop.
   if (onboardingComplete === false) {
+    console.log("[OnboardingGate] onboarding not complete — redirecting");
     return <Navigate to="/auth/onboarding" replace />;
   }
-
-  // onboarding_complete is true OR the field is present but undefined
-  // In all other cases proceed to dashboard
 
   return <>{children}</>;
 }

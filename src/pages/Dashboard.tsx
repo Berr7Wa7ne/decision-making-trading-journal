@@ -149,9 +149,9 @@ export default function Dashboard() {
   const pairsInFocus = (todayNarrative?.pairs_in_focus as string[]) || [];
 
   const invalidateAll = () => {
-    queryClient.invalidateQueries({ queryKey: ["trades"] });
-    queryClient.invalidateQueries({ queryKey: ["daily-narrative-today"] });
-    queryClient.invalidateQueries({ queryKey: ["checklist-today"] });
+    queryClient.invalidateQueries({ queryKey: ["trades", user?.id] });
+    queryClient.invalidateQueries({ queryKey: ["daily-narrative-today", user?.id] });
+    queryClient.invalidateQueries({ queryKey: ["checklist-today", user?.id] });
   };
 
   return (
