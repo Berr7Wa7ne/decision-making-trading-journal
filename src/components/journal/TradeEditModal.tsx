@@ -76,6 +76,7 @@ export function TradeEditModal({ trade, open, onOpenChange, onSaved }: TradeEdit
       direction: data.direction, strategy: data.strategy, entry_type: data.entryType || null,
       narrative_strength: data.narrativeStrength || null,
       htf_bias_respected: data.htfBias ? data.htfBias === "yes" : null,
+      linked_to_narrative: data.linkedToNarrative ? data.linkedToNarrative === "yes" : null,
       account_size: parseFloat(data.accountSize), risk_percent: parseFloat(data.riskPercent),
       stop_loss_pips: data.stopLoss ? parseFloat(data.stopLoss) : null,
       position_size: positionSize ? parseFloat(positionSize) : null,
