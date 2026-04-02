@@ -167,7 +167,7 @@ export function TradeFormContent({
                 narrativeStrength: "", htfBias: "", linkedToNarrative: "",
                 accountSize: "10000", riskPercent: "1", stopLoss: "",
                 result: "", resultR: "", pnl: "", validSetup: "",
-                followedPlan: "", entryQuality: "", exitQuality: "",
+                followedPlan: "", entryQuality: "", entryQualityNotes: "", exitQuality: "", exitQualityNotes: "",
                 emotionBefore: "", emotionDuring: "", notes: "",
               });
               setStep(0);
