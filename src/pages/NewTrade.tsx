@@ -305,23 +305,8 @@ export default function NewTrade() {
     enabled: !!user,
   });
 
-  // Check if today's narrative exists
-  const { data: todayNarrative } = useQuery({
-    queryKey: ["daily-narrative-today", user?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("daily_narratives")
-        .select("id, narrative_date")
-        .eq("narrative_date", today)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!user,
-  });
 
-  const hasNarrativeToday = !!todayNarrative;
-  const showNarrativeWarning = !hasNarrativeToday && !narrativeDismissed;
+
 
   const defaultAccountSize = profile?.default_account_size?.toString() ?? "10000";
   const defaultRiskPercent = profile?.default_risk_percent?.toString() ?? "1";
@@ -337,7 +322,22 @@ export default function NewTrade() {
     emotionBefore: "", emotionDuring: "", notes: "",
   });
 
-  // Once profile loads, apply defaults (only if user hasn't changed them yet)
+  // Check if narrative exists for selected trade date
+  const { data: tradeDateNarrative } = useQuery({
+    queryKey: ["daily-narrative-check", user?.id, data.tradeDate],
+    queryFn: async () => {
+      const { data: result, error } = await supabase
+        .from("daily_narratives")
+        .select("id, narrative_date")
+        .eq("narrative_date", data.tradeDate)
+        .maybeSingle();
+      if (error) throw error;
+      return result;
+    },
+    enabled: !!user && !!data.tradeDate,
+  });
+  const showNarrativeWarning = !tradeDateNarrative && !narrativeDismissed;
+
   const [profileApplied, setProfileApplied] = useState(false);
   useEffect(() => {
     if (profile && !profileApplied) {
