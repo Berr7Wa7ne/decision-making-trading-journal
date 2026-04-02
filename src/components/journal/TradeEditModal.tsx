@@ -84,7 +84,8 @@ export function TradeEditModal({ trade, open, onOpenChange, onSaved }: TradeEdit
       pnl: finalPnl ? parseFloat(finalPnl) : null,
       valid_setup: data.validSetup ? data.validSetup === "yes" : null,
       followed_plan: data.followedPlan ? data.followedPlan === "yes" : null,
-      entry_quality: data.entryQuality || null, exit_quality: data.exitQuality || null,
+      entry_quality: data.entryQuality || null, entry_quality_notes: data.entryQualityNotes || null,
+      exit_quality: data.exitQuality || null, exit_quality_notes: data.exitQualityNotes || null,
       emotion_before: data.emotionBefore || null, emotion_during: data.emotionDuring || null,
       notes: data.notes || null,
     }).eq("id", trade.id);
