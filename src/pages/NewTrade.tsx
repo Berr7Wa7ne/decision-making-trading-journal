@@ -305,21 +305,8 @@ export default function NewTrade() {
     enabled: !!user,
   });
 
-  // Check if narrative exists for selected trade date
-  const { data: todayNarrative } = useQuery({
-    queryKey: ["daily-narrative-check", user?.id, data.tradeDate],
-    queryFn: async () => {
-      const { data: result, error } = await supabase
-        .from("daily_narratives")
-        .select("id, narrative_date")
-        .eq("narrative_date", data.tradeDate)
-        .maybeSingle();
-      if (error) throw error;
-      return result;
-    },
-    enabled: !!user && !!data.tradeDate,
-  });
-  const showNarrativeWarning = !hasNarrativeToday && !narrativeDismissed;
+
+
 
   const defaultAccountSize = profile?.default_account_size?.toString() ?? "10000";
   const defaultRiskPercent = profile?.default_risk_percent?.toString() ?? "1";
