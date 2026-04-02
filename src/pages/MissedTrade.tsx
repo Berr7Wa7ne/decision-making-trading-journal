@@ -160,6 +160,17 @@ export default function MissedTrade() {
             <Label className="text-xs">Why did you skip it?</Label>
             <PillSelector options={skipReasons} value={missedReason} onChange={setMissedReason} />
           </div>
+          {missedReason === "other" && (
+            <div className="space-y-1.5">
+              <Textarea
+                value={missedReasonNotes}
+                onChange={(e) => setMissedReasonNotes(e.target.value)}
+                placeholder="Describe why you skipped this setup..."
+                rows={3}
+                className="min-h-0"
+              />
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label className="text-xs">What happened after?</Label>
             <PillSelector options={outcomes} value={missedOutcome} onChange={setMissedOutcome} />
