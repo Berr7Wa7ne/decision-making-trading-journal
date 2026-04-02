@@ -30,6 +30,7 @@ function tradeToFormData(trade: any): TradeFormData {
     strategy: trade.strategy?.toLowerCase() || "",
     entryType: trade.entry_type?.toLowerCase() || "",
     narrativeStrength: trade.narrative_strength || "",
+    linkedToNarrative: trade.linked_to_narrative === true ? "yes" : trade.linked_to_narrative === false ? "no" : "",
     htfBias: trade.htf_bias_respected === true ? "yes" : trade.htf_bias_respected === false ? "no" : "",
     accountSize: trade.account_size?.toString() || "10000",
     riskPercent: trade.risk_percent?.toString() || "1",
