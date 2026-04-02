@@ -61,6 +61,7 @@ export default function MissedTrade() {
   const [missedReason, setMissedReason] = useState(savedDraft?.missedReason || "");
   const [missedOutcome, setMissedOutcome] = useState(savedDraft?.missedOutcome || "");
   const [notes, setNotes] = useState(savedDraft?.notes || "");
+  const [missedReasonNotes, setMissedReasonNotes] = useState(savedDraft?.missedReasonNotes || "");
 
   // Save draft to localStorage whenever any field changes
   useEffect(() => {
