@@ -122,6 +122,7 @@ export default function MissedTrade() {
               setMissedReason("");
               setMissedOutcome("");
               setNotes("");
+              setMissedReasonNotes("");
             }}
             className="text-xs text-muted-foreground hover:text-destructive transition-colors"
           >
