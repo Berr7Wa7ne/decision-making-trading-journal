@@ -84,7 +84,7 @@ export default function MissedTrade() {
       is_missed: true,
       missed_reason: missedReason || null,
       missed_outcome: missedOutcome || null,
-      notes: notes || null,
+      notes: [notes, missedReasonNotes ? `Skip reason: ${missedReasonNotes}` : ""].filter(Boolean).join("\n") || null,
       trade_date: new Date().toISOString().split("T")[0],
     });
     setSaving(false);
