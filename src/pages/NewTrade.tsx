@@ -286,6 +286,21 @@ export default function NewTrade() {
   const [narrativeDismissed, setNarrativeDismissed] = useState(false);
   const today = new Date().toISOString().split("T")[0];
 
+  // Fetch user profile for default account size and risk percent
+  const { data: profile } = useQuery({
+    queryKey: ["profile", user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("default_account_size, default_risk_percent")
+        .eq("user_id", user!.id)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!user,
+  });
+
   // Check if today's narrative exists
   const { data: todayNarrative } = useQuery({
     queryKey: ["daily-narrative-today", user?.id],
@@ -304,34 +319,50 @@ export default function NewTrade() {
   const hasNarrativeToday = !!todayNarrative;
   const showNarrativeWarning = !hasNarrativeToday && !narrativeDismissed;
 
-  const [data, setData] = useState<TradeFormData>(() => {
-    try {
-      const raw = localStorage.getItem(TRADE_DRAFT_KEY);
-      if (raw) {
-        const draft = JSON.parse(raw);
-        const today = new Date().toISOString().split("T")[0];
-        // Ignore drafts from previous days
-        if (draft._savedAt && draft._savedAt !== today) {
-          localStorage.removeItem(TRADE_DRAFT_KEY);
-          throw new Error("stale draft");
-        }
-        const { _savedAt, ...rest } = draft;
-        return { ...rest, tradeDate: today };
-      }
-    } catch {
-      // ignore
-    }
-    return {
-      pair: "", session: "",
-      tradeDate: new Date().toISOString().split("T")[0],
-      tradeTime: "", direction: "", strategy: "", entryType: "",
-      narrativeStrength: "", htfBias: "", linkedToNarrative: "",
-      accountSize: "10000", riskPercent: "1", stopLoss: "",
-      result: "", resultR: "", pnl: "", validSetup: "",
-      followedPlan: "", entryQuality: "", exitQuality: "",
-      emotionBefore: "", emotionDuring: "", notes: "",
-    };
+  const defaultAccountSize = profile?.default_account_size?.toString() ?? "10000";
+  const defaultRiskPercent = profile?.default_risk_percent?.toString() ?? "1";
+
+  const [data, setData] = useState<TradeFormData>({
+    pair: "", session: "",
+    tradeDate: new Date().toISOString().split("T")[0],
+    tradeTime: "", direction: "", strategy: "", entryType: "",
+    narrativeStrength: "", htfBias: "", linkedToNarrative: "",
+    accountSize: "10000", riskPercent: "1", stopLoss: "",
+    result: "", resultR: "", pnl: "", validSetup: "",
+    followedPlan: "", entryQuality: "", exitQuality: "",
+    emotionBefore: "", emotionDuring: "", notes: "",
   });
+
+  // Once profile loads, apply defaults (only if user hasn't changed them yet)
+  const [profileApplied, setProfileApplied] = useState(false);
+  useEffect(() => {
+    if (profile && !profileApplied) {
+      // Restore draft from localStorage if available
+      try {
+        const raw = localStorage.getItem(TRADE_DRAFT_KEY);
+        if (raw) {
+          const draft = JSON.parse(raw);
+          const t = new Date().toISOString().split("T")[0];
+          if (draft._savedAt && draft._savedAt !== t) {
+            localStorage.removeItem(TRADE_DRAFT_KEY);
+          } else {
+            const { _savedAt, ...rest } = draft;
+            setData({ ...rest, tradeDate: t });
+            setProfileApplied(true);
+            return;
+          }
+        }
+      } catch {
+        // ignore
+      }
+      setData(prev => ({
+        ...prev,
+        accountSize: defaultAccountSize,
+        riskPercent: defaultRiskPercent,
+      }));
+      setProfileApplied(true);
+    }
+  }, [profile, profileApplied, defaultAccountSize, defaultRiskPercent]);
 
   useEffect(() => {
     const hasMeaningfulData = Object.entries(data).some(([key, value]) => {
