@@ -259,7 +259,9 @@ export function TradeFormContent({
               <div className="space-y-1.5"><Label className="text-xs">Valid Setup?</Label><ToggleButton options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} value={data.validSetup} onChange={(v) => update("validSetup", v)} /></div>
               <div className="space-y-1.5"><Label className="text-xs">Followed Plan?</Label><ToggleButton options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} value={data.followedPlan} onChange={(v) => update("followedPlan", v)} /></div>
               <div className="space-y-1.5"><Label className="text-xs">Entry Quality</Label><PillSelector options={entryQualities} value={data.entryQuality} onChange={(v) => update("entryQuality", v)} /></div>
+              <div className="space-y-1.5"><Textarea value={data.entryQualityNotes} onChange={e => update("entryQualityNotes", e.target.value)} placeholder="e.g. Entered slightly early before confirmation candle closed" rows={2} className="min-h-0" /></div>
               <div className="space-y-1.5"><Label className="text-xs">Exit Quality</Label><PillSelector options={exitQualities} value={data.exitQuality} onChange={(v) => update("exitQuality", v)} /></div>
+              <div className="space-y-1.5"><Textarea value={data.exitQualityNotes} onChange={e => update("exitQualityNotes", e.target.value)} placeholder="e.g. Took two positions — first hit TP, runner came back to breakeven" rows={2} className="min-h-0" /></div>
             </CardContent>
           </Card>
         )}
