@@ -65,9 +65,9 @@ export default function MissedTrade() {
 
   // Save draft to localStorage whenever any field changes
   useEffect(() => {
-    const draft = { pair, session, strategy, missedReason, missedOutcome, notes };
+    const draft = { pair, session, strategy, missedReason, missedOutcome, notes, missedReasonNotes };
     localStorage.setItem(MISSED_DRAFT_KEY, JSON.stringify(draft));
-  }, [pair, session, strategy, missedReason, missedOutcome, notes]);
+  }, [pair, session, strategy, missedReason, missedOutcome, notes, missedReasonNotes]);
 
   const handleSave = async () => {
     if (!pair || !session || !strategy) {
