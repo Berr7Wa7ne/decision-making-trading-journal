@@ -106,7 +106,9 @@ export interface TradeFormData {
   validSetup: string;
   followedPlan: string;
   entryQuality: string;
+  entryQualityNotes: string;
   exitQuality: string;
+  exitQualityNotes: string;
   emotionBefore: string;
   emotionDuring: string;
   notes: string;
