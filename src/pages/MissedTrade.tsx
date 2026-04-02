@@ -61,12 +61,13 @@ export default function MissedTrade() {
   const [missedReason, setMissedReason] = useState(savedDraft?.missedReason || "");
   const [missedOutcome, setMissedOutcome] = useState(savedDraft?.missedOutcome || "");
   const [notes, setNotes] = useState(savedDraft?.notes || "");
+  const [missedReasonNotes, setMissedReasonNotes] = useState(savedDraft?.missedReasonNotes || "");
 
   // Save draft to localStorage whenever any field changes
   useEffect(() => {
-    const draft = { pair, session, strategy, missedReason, missedOutcome, notes };
+    const draft = { pair, session, strategy, missedReason, missedOutcome, notes, missedReasonNotes };
     localStorage.setItem(MISSED_DRAFT_KEY, JSON.stringify(draft));
-  }, [pair, session, strategy, missedReason, missedOutcome, notes]);
+  }, [pair, session, strategy, missedReason, missedOutcome, notes, missedReasonNotes]);
 
   const handleSave = async () => {
     if (!pair || !session || !strategy) {
@@ -83,7 +84,7 @@ export default function MissedTrade() {
       is_missed: true,
       missed_reason: missedReason || null,
       missed_outcome: missedOutcome || null,
-      notes: notes || null,
+      notes: [notes, missedReasonNotes ? `Skip reason: ${missedReasonNotes}` : ""].filter(Boolean).join("\n") || null,
       trade_date: new Date().toISOString().split("T")[0],
     });
     setSaving(false);
@@ -98,7 +99,7 @@ export default function MissedTrade() {
     }
   };
 
-  const hasDraft = pair || session || strategy || missedReason || missedOutcome || notes;
+  const hasDraft = pair || session || strategy || missedReason || missedOutcome || notes || missedReasonNotes;
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-4 md:p-6">
@@ -121,6 +122,7 @@ export default function MissedTrade() {
               setMissedReason("");
               setMissedOutcome("");
               setNotes("");
+              setMissedReasonNotes("");
             }}
             className="text-xs text-muted-foreground hover:text-destructive transition-colors"
           >
@@ -158,6 +160,17 @@ export default function MissedTrade() {
             <Label className="text-xs">Why did you skip it?</Label>
             <PillSelector options={skipReasons} value={missedReason} onChange={setMissedReason} />
           </div>
+          {missedReason === "other" && (
+            <div className="space-y-1.5">
+              <Textarea
+                value={missedReasonNotes}
+                onChange={(e) => setMissedReasonNotes(e.target.value)}
+                placeholder="Describe why you skipped this setup..."
+                rows={3}
+                className="min-h-0"
+              />
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label className="text-xs">What happened after?</Label>
             <PillSelector options={outcomes} value={missedOutcome} onChange={setMissedOutcome} />
