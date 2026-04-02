@@ -106,7 +106,9 @@ export interface TradeFormData {
   validSetup: string;
   followedPlan: string;
   entryQuality: string;
+  entryQualityNotes: string;
   exitQuality: string;
+  exitQualityNotes: string;
   emotionBefore: string;
   emotionDuring: string;
   notes: string;
@@ -165,7 +167,7 @@ export function TradeFormContent({
                 narrativeStrength: "", htfBias: "", linkedToNarrative: "",
                 accountSize: "10000", riskPercent: "1", stopLoss: "",
                 result: "", resultR: "", pnl: "", validSetup: "",
-                followedPlan: "", entryQuality: "", exitQuality: "",
+                followedPlan: "", entryQuality: "", entryQualityNotes: "", exitQuality: "", exitQualityNotes: "",
                 emotionBefore: "", emotionDuring: "", notes: "",
               });
               setStep(0);
@@ -257,7 +259,9 @@ export function TradeFormContent({
               <div className="space-y-1.5"><Label className="text-xs">Valid Setup?</Label><ToggleButton options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} value={data.validSetup} onChange={(v) => update("validSetup", v)} /></div>
               <div className="space-y-1.5"><Label className="text-xs">Followed Plan?</Label><ToggleButton options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} value={data.followedPlan} onChange={(v) => update("followedPlan", v)} /></div>
               <div className="space-y-1.5"><Label className="text-xs">Entry Quality</Label><PillSelector options={entryQualities} value={data.entryQuality} onChange={(v) => update("entryQuality", v)} /></div>
+              <div className="space-y-1.5"><Textarea value={data.entryQualityNotes} onChange={e => update("entryQualityNotes", e.target.value)} placeholder="e.g. Entered slightly early before confirmation candle closed" rows={2} className="min-h-0" /></div>
               <div className="space-y-1.5"><Label className="text-xs">Exit Quality</Label><PillSelector options={exitQualities} value={data.exitQuality} onChange={(v) => update("exitQuality", v)} /></div>
+              <div className="space-y-1.5"><Textarea value={data.exitQualityNotes} onChange={e => update("exitQualityNotes", e.target.value)} placeholder="e.g. Took two positions — first hit TP, runner came back to breakeven" rows={2} className="min-h-0" /></div>
             </CardContent>
           </Card>
         )}
@@ -329,7 +333,7 @@ export default function NewTrade() {
     narrativeStrength: "", htfBias: "", linkedToNarrative: "",
     accountSize: "10000", riskPercent: "1", stopLoss: "",
     result: "", resultR: "", pnl: "", validSetup: "",
-    followedPlan: "", entryQuality: "", exitQuality: "",
+    followedPlan: "", entryQuality: "", entryQualityNotes: "", exitQuality: "", exitQualityNotes: "",
     emotionBefore: "", emotionDuring: "", notes: "",
   });
 
@@ -408,7 +412,8 @@ export default function NewTrade() {
       pnl: finalPnl ? parseFloat(finalPnl) : null,
       valid_setup: data.validSetup ? data.validSetup === "yes" : null,
       followed_plan: data.followedPlan ? data.followedPlan === "yes" : null,
-      entry_quality: data.entryQuality || null, exit_quality: data.exitQuality || null,
+      entry_quality: data.entryQuality || null, entry_quality_notes: data.entryQualityNotes || null,
+      exit_quality: data.exitQuality || null, exit_quality_notes: data.exitQualityNotes || null,
       emotion_before: data.emotionBefore || null, emotion_during: data.emotionDuring || null,
       notes: data.notes || null,
     });
