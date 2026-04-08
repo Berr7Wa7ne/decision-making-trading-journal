@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Loader2, AlertTriangle } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { ArrowLeft, Loader2, AlertTriangle, EyeOff } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -106,9 +107,12 @@ export interface TradeFormData {
   validSetup: string;
   followedPlan: string;
   entryQuality: string;
+  entryQualityNotes: string;
   exitQuality: string;
+  exitQualityNotes: string;
   emotionBefore: string;
   emotionDuring: string;
+  keyObservations: string;
   notes: string;
 }
 
@@ -127,7 +131,7 @@ export function TradeFormContent({
   const positionSize = data.stopLoss ? (dollarRisk / parseFloat(data.stopLoss)).toFixed(2) : "—";
   const computedPnl = data.resultR ? (parseFloat(data.resultR) * dollarRisk).toFixed(2) : "";
 
-  // Functional update prevents stale closure — each field update reads latest state
+  // Functional update prevents stale closure
   const update = (field: keyof TradeFormData, value: string) => {
     setData((prev) => ({ ...prev, [field]: value }));
   };
@@ -165,8 +169,9 @@ export function TradeFormContent({
                 narrativeStrength: "", htfBias: "", linkedToNarrative: "",
                 accountSize: "10000", riskPercent: "1", stopLoss: "",
                 result: "", resultR: "", pnl: "", validSetup: "",
-                followedPlan: "", entryQuality: "", exitQuality: "",
-                emotionBefore: "", emotionDuring: "", notes: "",
+                followedPlan: "", entryQuality: "", entryQualityNotes: "",
+                exitQuality: "", exitQualityNotes: "",
+                emotionBefore: "", emotionDuring: "", keyObservations: "", notes: "",
               });
               setStep(0);
             }}
@@ -193,9 +198,18 @@ export function TradeFormContent({
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5"><Label className="text-xs">Date</Label><Input type="date" value={data.tradeDate} onChange={e => update("tradeDate", e.target.value)} /></div>
-                <div className="space-y-1.5"><Label className="text-xs">Time</Label><Input type="time" value={data.tradeTime} onChange={e => update("tradeTime", e.target.value)} /></div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Trade Date</Label>
+                  <Input type="date" value={data.tradeDate} onChange={e => update("tradeDate", e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Entry Time <span className="text-muted-foreground">(optional)</span></Label>
+                  <Input type="time" value={data.tradeTime} onChange={e => update("tradeTime", e.target.value)} />
+                </div>
               </div>
+              <p className="text-[10px] text-muted-foreground -mt-1">
+                Use the date and time you entered the trade, not when you are logging it.
+              </p>
             </CardContent>
           </Card>
         )}
@@ -254,10 +268,36 @@ export function TradeFormContent({
           <Card className="border-border">
             <CardHeader className="pb-3"><CardTitle className="text-base">Execution Quality</CardTitle></CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-1.5"><Label className="text-xs">Valid Setup?</Label><ToggleButton options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} value={data.validSetup} onChange={(v) => update("validSetup", v)} /></div>
-              <div className="space-y-1.5"><Label className="text-xs">Followed Plan?</Label><ToggleButton options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} value={data.followedPlan} onChange={(v) => update("followedPlan", v)} /></div>
-              <div className="space-y-1.5"><Label className="text-xs">Entry Quality</Label><PillSelector options={entryQualities} value={data.entryQuality} onChange={(v) => update("entryQuality", v)} /></div>
-              <div className="space-y-1.5"><Label className="text-xs">Exit Quality</Label><PillSelector options={exitQualities} value={data.exitQuality} onChange={(v) => update("exitQuality", v)} /></div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Valid Setup?</Label>
+                <ToggleButton options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} value={data.validSetup} onChange={(v) => update("validSetup", v)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Followed Plan?</Label>
+                <ToggleButton options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} value={data.followedPlan} onChange={(v) => update("followedPlan", v)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Entry Quality</Label>
+                <PillSelector options={entryQualities} value={data.entryQuality} onChange={(v) => update("entryQuality", v)} />
+                <Textarea
+                  value={data.entryQualityNotes}
+                  onChange={e => update("entryQualityNotes", e.target.value)}
+                  placeholder="e.g. Entered slightly early before the confirmation candle closed — should have waited for M15 close"
+                  rows={2}
+                  className="mt-2 text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Exit Quality</Label>
+                <PillSelector options={exitQualities} value={data.exitQuality} onChange={(v) => update("exitQuality", v)} />
+                <Textarea
+                  value={data.exitQualityNotes}
+                  onChange={e => update("exitQualityNotes", e.target.value)}
+                  placeholder="e.g. Took two positions — first hit TP at 2R, runner came back to breakeven after reversing from supply"
+                  rows={2}
+                  className="mt-2 text-xs"
+                />
+              </div>
             </CardContent>
           </Card>
         )}
@@ -266,9 +306,33 @@ export function TradeFormContent({
           <Card className="border-border">
             <CardHeader className="pb-3"><CardTitle className="text-base">Psychology</CardTitle></CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-1.5"><Label className="text-xs">Emotion Before Trade</Label><PillSelector options={emotionsBefore} value={data.emotionBefore} onChange={(v) => update("emotionBefore", v)} /></div>
-              <div className="space-y-1.5"><Label className="text-xs">Emotion During Trade</Label><PillSelector options={emotionsDuring} value={data.emotionDuring} onChange={(v) => update("emotionDuring", v)} /></div>
-              <div className="space-y-1.5"><Label className="text-xs">Notes</Label><Textarea value={data.notes} onChange={e => update("notes", e.target.value)} placeholder="Describe your reasoning, what you saw, what you felt..." rows={4} /></div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Emotion Before Trade</Label>
+                <PillSelector options={emotionsBefore} value={data.emotionBefore} onChange={(v) => update("emotionBefore", v)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Emotion During Trade</Label>
+                <PillSelector options={emotionsDuring} value={data.emotionDuring} onChange={(v) => update("emotionDuring", v)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Key Observations</Label>
+                <Textarea
+                  value={data.keyObservations}
+                  onChange={e => update("keyObservations", e.target.value)}
+                  placeholder="e.g. Price swept Asian lows exactly as narrative predicted before reversing bullish — structure played out cleanly"
+                  rows={3}
+                />
+                <p className="text-[10px] text-muted-foreground">What did this trade teach you or confirm about your analysis?</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Notes</Label>
+                <Textarea
+                  value={data.notes}
+                  onChange={e => update("notes", e.target.value)}
+                  placeholder="Any other context — what you saw, how you felt, what you would do differently..."
+                  rows={3}
+                />
+              </div>
             </CardContent>
           </Card>
         )}
@@ -286,23 +350,24 @@ export default function NewTrade() {
   const [narrativeDismissed, setNarrativeDismissed] = useState(false);
   const today = new Date().toISOString().split("T")[0];
 
-  // Check if today's narrative exists
-  const { data: todayNarrative } = useQuery({
-    queryKey: ["daily-narrative-today", user?.id],
+  // Load profile to get default account size and risk percent
+  const { data: profile } = useQuery({
+    queryKey: ["profile", user?.id],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("daily_narratives")
-        .select("id, narrative_date")
-        .eq("narrative_date", today)
+        .from("profiles")
+        .select("default_account_size, default_risk_percent")
+        .eq("user_id", user!.id)
         .maybeSingle();
       if (error) throw error;
       return data;
     },
     enabled: !!user,
+    staleTime: 30000,
   });
 
-  const hasNarrativeToday = !!todayNarrative;
-  const showNarrativeWarning = !hasNarrativeToday && !narrativeDismissed;
+  const defaultAccountSize = (profile as any)?.default_account_size?.toString() || "10000";
+  const defaultRiskPercent = (profile as any)?.default_risk_percent?.toString() || "1";
 
   const [data, setData] = useState<TradeFormData>(() => {
     try {
@@ -310,28 +375,66 @@ export default function NewTrade() {
       if (raw) {
         const draft = JSON.parse(raw);
         const today = new Date().toISOString().split("T")[0];
-        // Ignore drafts from previous days
         if (draft._savedAt && draft._savedAt !== today) {
           localStorage.removeItem(TRADE_DRAFT_KEY);
           throw new Error("stale draft");
         }
         const { _savedAt, ...rest } = draft;
-        return { ...rest, tradeDate: today };
+        return {
+          entryQualityNotes: "", exitQualityNotes: "", keyObservations: "",
+          ...rest,
+          tradeDate: today,
+        };
       }
     } catch {
       // ignore
     }
     return {
       pair: "", session: "",
-      tradeDate: new Date().toISOString().split("T")[0],
+      tradeDate: today,
       tradeTime: "", direction: "", strategy: "", entryType: "",
       narrativeStrength: "", htfBias: "", linkedToNarrative: "",
       accountSize: "10000", riskPercent: "1", stopLoss: "",
       result: "", resultR: "", pnl: "", validSetup: "",
-      followedPlan: "", entryQuality: "", exitQuality: "",
-      emotionBefore: "", emotionDuring: "", notes: "",
+      followedPlan: "", entryQuality: "", entryQualityNotes: "",
+      exitQuality: "", exitQualityNotes: "",
+      emotionBefore: "", emotionDuring: "", keyObservations: "", notes: "",
     };
   });
+
+  // Sync profile defaults into form once profile loads,
+  // but only if the draft did not already have a custom account size
+  useEffect(() => {
+    if (!profile) return;
+    setData((prev) => ({
+      ...prev,
+      accountSize: prev.accountSize === "10000" ? defaultAccountSize : prev.accountSize,
+      riskPercent: prev.riskPercent === "1" ? defaultRiskPercent : prev.riskPercent,
+    }));
+  }, [profile]);
+
+  // Check narrative for the currently selected trade date (not always today)
+  const { data: narrativeForDate } = useQuery({
+    queryKey: ["daily-narrative-for-date", user?.id, data.tradeDate],
+    queryFn: async () => {
+      const { data: result, error } = await supabase
+        .from("daily_narratives")
+        .select("id, narrative_date")
+        .eq("narrative_date", data.tradeDate)
+        .maybeSingle();
+      if (error) throw error;
+      return result;
+    },
+    enabled: !!user && !!data.tradeDate,
+  });
+
+  const hasNarrativeForDate = !!narrativeForDate;
+  const showNarrativeWarning = !hasNarrativeForDate && !narrativeDismissed;
+
+  // Reset dismissed state when trade date changes
+  useEffect(() => {
+    setNarrativeDismissed(false);
+  }, [data.tradeDate]);
 
   useEffect(() => {
     const hasMeaningfulData = Object.entries(data).some(([key, value]) => {
@@ -364,21 +467,30 @@ export default function NewTrade() {
     const finalPnl = data.pnl || computedPnl;
     const { error } = await supabase.from("trades").insert({
       user_id: user!.id,
-      pair: data.pair, session: data.session, trade_date: data.tradeDate, trade_time: data.tradeTime || null,
-      direction: data.direction, strategy: data.strategy, entry_type: data.entryType || null,
+      pair: data.pair, session: data.session, trade_date: data.tradeDate,
+      trade_time: data.tradeTime || null,
+      direction: data.direction, strategy: data.strategy,
+      entry_type: data.entryType || null,
       narrative_strength: data.narrativeStrength || null,
       htf_bias_respected: data.htfBias ? data.htfBias === "yes" : null,
       linked_to_narrative: data.linkedToNarrative ? data.linkedToNarrative === "yes" : null,
-      account_size: parseFloat(data.accountSize), risk_percent: parseFloat(data.riskPercent),
+      account_size: parseFloat(data.accountSize),
+      risk_percent: parseFloat(data.riskPercent),
       stop_loss_pips: data.stopLoss ? parseFloat(data.stopLoss) : null,
       position_size: positionSize ? parseFloat(positionSize) : null,
       dollar_risk: dollarRisk || null,
-      result: data.result || null, result_r: data.resultR ? parseFloat(data.resultR) : null,
+      result: data.result || null,
+      result_r: data.resultR ? parseFloat(data.resultR) : null,
       pnl: finalPnl ? parseFloat(finalPnl) : null,
       valid_setup: data.validSetup ? data.validSetup === "yes" : null,
       followed_plan: data.followedPlan ? data.followedPlan === "yes" : null,
-      entry_quality: data.entryQuality || null, exit_quality: data.exitQuality || null,
-      emotion_before: data.emotionBefore || null, emotion_during: data.emotionDuring || null,
+      entry_quality: data.entryQuality || null,
+      entry_quality_notes: data.entryQualityNotes || null,
+      exit_quality: data.exitQuality || null,
+      exit_quality_notes: data.exitQualityNotes || null,
+      emotion_before: data.emotionBefore || null,
+      emotion_during: data.emotionDuring || null,
+      key_observations: data.keyObservations || null,
       notes: data.notes || null,
     });
     setSaving(false);
@@ -396,6 +508,23 @@ export default function NewTrade() {
     }
   };
 
+  // Recent trades for the list beneath the form
+  const { data: recentTrades } = useQuery({
+    queryKey: ["trades", user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("trades")
+        .select("*")
+        .eq("is_missed", false)
+        .order("trade_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!user,
+  });
+
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-4 md:p-6">
       <div className="flex items-center gap-3">
@@ -408,30 +537,20 @@ export default function NewTrade() {
         </div>
       </div>
 
-      {/* No narrative warning banner */}
+      {/* No narrative warning banner — checks selected trade date, not always today */}
       {showNarrativeWarning && (
         <div className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-3">
           <AlertTriangle className="mt-0.5 h-4 w-4 text-warning shrink-0" />
           <div className="flex-1">
-            <p className="text-sm font-medium text-warning">No narrative built for today</p>
+            <p className="text-sm font-medium text-warning">No narrative for {data.tradeDate}</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Trades logged without a daily narrative won't have full analytics coverage. Your decision quality data will be incomplete.
+              Trades logged without a daily narrative won't have full analytics coverage.
             </p>
             <div className="flex gap-2 mt-2">
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-xs"
-                onClick={() => navigate("/narrative")}
-              >
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => navigate("/narrative")}>
                 Build Narrative First
               </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 text-xs text-muted-foreground"
-                onClick={() => setNarrativeDismissed(true)}
-              >
+              <Button size="sm" variant="ghost" className="h-7 text-xs text-muted-foreground" onClick={() => setNarrativeDismissed(true)}>
                 Continue Anyway
               </Button>
             </div>
@@ -454,6 +573,35 @@ export default function NewTrade() {
           </Button>
         )}
       </div>
+
+      {/* Recent trades list beneath the form */}
+      {recentTrades && recentTrades.length > 0 && (
+        <div className="space-y-3 pt-2">
+          <h2 className="text-sm font-semibold text-muted-foreground">Recent Trades</h2>
+          <div className="space-y-2">
+            {recentTrades.map((trade: any) => (
+              <div key={trade.id} className="flex items-center justify-between rounded-lg border border-border bg-card p-3">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold">{trade.pair}</span>
+                    <Badge className={cn("text-xs", trade.direction === "buy" ? "bg-profit text-profit-foreground" : "bg-loss text-loss-foreground")}>
+                      {trade.direction?.toUpperCase()}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{trade.trade_date} · {trade.strategy}</p>
+                </div>
+                <div className="text-right">
+                  {trade.result_r !== null && (
+                    <span className={cn("text-sm font-bold tabular-nums", trade.result_r >= 0 ? "text-profit" : "text-loss")}>
+                      {trade.result_r > 0 ? "+" : ""}{trade.result_r}R
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

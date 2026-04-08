@@ -2,7 +2,7 @@ import { Bell } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Popover,
@@ -19,7 +19,6 @@ function getSessionInfo(): { session: string; dateStr: string; isWeekend: boolea
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const dateStr = `${days[now.getDay()]} ${now.getDate()} ${months[now.getMonth()]}`;
 
-  // Weekend: Friday 22:00 UTC through Sunday 22:00 UTC
   const isWeekend =
     (utcDay === 5 && utcH >= 22) ||
     utcDay === 6 ||
@@ -47,32 +46,40 @@ function getInitials(name?: string | null): string {
 export function TopBar() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [info, setInfo] = useState(getSessionInfo);
 
-  // IMPORTANT: use the same query key ["profile", user?.id] as OnboardingGate,
-  // SettingsPage, and WelcomeBanner so they all share one cache entry.
-  // When Onboarding.tsx writes full_name to the cache, this component sees it immediately.
+  // Use the same cache key as OnboardingGate, SettingsPage, and WelcomeBanner.
+  // This means the profile is ALWAYS read from cache if already loaded —
+  // no extra network request, and the initials update instantly when the
+  // cache is updated by any other component (e.g. Settings save).
   const { data: profile } = useQuery({
     queryKey: ["profile", user?.id],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("profiles")
-        .select("full_name")
+        .select("full_name, default_account_size, default_risk_percent")
         .eq("user_id", user!.id)
         .maybeSingle();
-      console.log("[TopBar] profile fetched from DB. full_name:", data?.full_name);
+      if (error) throw error;
       return data;
     },
     enabled: !!user,
+    // Keep stale for 30s — consistent with OnboardingGate and SettingsPage
     staleTime: 30000,
   });
+
+  // If the profile query has not run yet but there is already cached data
+  // from OnboardingGate (which always fetches on mount), use it immediately.
+  // This prevents the ? flashing on page transitions.
+  const cachedProfile = queryClient.getQueryData(["profile", user?.id]) as any;
+  const resolvedProfile = (profile as any) || cachedProfile;
+  const initials = getInitials(resolvedProfile?.full_name);
 
   useEffect(() => {
     const interval = setInterval(() => setInfo(getSessionInfo()), 60000);
     return () => clearInterval(interval);
   }, []);
-
-  const initials = getInitials((profile as any)?.full_name);
 
   return (
     <header className="flex h-12 items-center justify-between border-b border-border bg-card px-4 md:px-6">

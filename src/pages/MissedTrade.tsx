@@ -1,21 +1,21 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, EyeOff } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
-
-const MISSED_DRAFT_KEY = "dq_missed_trade_draft";
 
 const pairs = ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "NZD/USD", "EUR/GBP", "GBP/JPY", "XAU/USD", "NAS100", "US30", "SPX500"];
 const sessions = ["London", "New York", "Asian", "Other"];
 const strategies = ["CRT", "SMC", "Supply & Demand", "Breakout", "Reversal", "Pullback", "Custom"];
-const skipReasons = ["Fear", "Not at screen", "Rule-based skip", "Indecision", "Overleveraged", "Setup not confirmed", "Other"];
+const skipReasons = ["Fear", "Not at screen", "Rule-based skip", "Hesitation", "Overleveraged", "Other"];
 const outcomes = ["Setup won", "Setup lost", "No move", "Still playing out", "Unsure"];
 
 function PillSelector({ options, value, onChange }: { options: string[]; value: string; onChange: (v: string) => void }) {
@@ -45,28 +45,13 @@ export default function MissedTrade() {
   const { user } = useAuth();
   const [saving, setSaving] = useState(false);
 
-  // Restore draft from localStorage on mount
-  const savedDraft = (() => {
-    try {
-      const raw = localStorage.getItem(MISSED_DRAFT_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  })();
-
-  const [pair, setPair] = useState(savedDraft?.pair || "");
-  const [session, setSession] = useState(savedDraft?.session || "");
-  const [strategy, setStrategy] = useState(savedDraft?.strategy || "");
-  const [missedReason, setMissedReason] = useState(savedDraft?.missedReason || "");
-  const [missedOutcome, setMissedOutcome] = useState(savedDraft?.missedOutcome || "");
-  const [notes, setNotes] = useState(savedDraft?.notes || "");
-
-  // Save draft to localStorage whenever any field changes
-  useEffect(() => {
-    const draft = { pair, session, strategy, missedReason, missedOutcome, notes };
-    localStorage.setItem(MISSED_DRAFT_KEY, JSON.stringify(draft));
-  }, [pair, session, strategy, missedReason, missedOutcome, notes]);
+  const [pair, setPair] = useState("");
+  const [session, setSession] = useState("");
+  const [strategy, setStrategy] = useState("");
+  const [missedReason, setMissedReason] = useState("");
+  const [missedReasonNotes, setMissedReasonNotes] = useState("");
+  const [missedOutcome, setMissedOutcome] = useState("");
+  const [notes, setNotes] = useState("");
 
   const handleSave = async () => {
     if (!pair || !session || !strategy) {
@@ -74,16 +59,22 @@ export default function MissedTrade() {
       return;
     }
     setSaving(true);
+
+    // Combine notes with skip reason detail if Other was selected
+    const finalNotes = missedReason === "other" && missedReasonNotes
+      ? `Skip reason: ${missedReasonNotes}${notes ? `\n\n${notes}` : ""}`
+      : notes || null;
+
     const { error } = await supabase.from("trades").insert({
       user_id: user!.id,
       pair,
       session,
-      direction: "buy", // placeholder — not relevant for missed
+      direction: "buy",
       strategy,
       is_missed: true,
       missed_reason: missedReason || null,
       missed_outcome: missedOutcome || null,
-      notes: notes || null,
+      notes: finalNotes,
       trade_date: new Date().toISOString().split("T")[0],
     });
     setSaving(false);
@@ -91,14 +82,27 @@ export default function MissedTrade() {
       console.error("[MissedTrade] save error:", error);
       toast.error("Failed to save. Please try again.");
     } else {
-      // Clear draft on successful save
-      localStorage.removeItem(MISSED_DRAFT_KEY);
       toast.success("Missed trade logged.");
       navigate("/journal");
     }
   };
 
-  const hasDraft = pair || session || strategy || missedReason || missedOutcome || notes;
+  // Recent missed trades list beneath the form
+  const { data: recentMissed } = useQuery({
+    queryKey: ["trades-missed-recent", user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("trades")
+        .select("*")
+        .eq("is_missed", true)
+        .order("trade_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!user,
+  });
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-4 md:p-6">
@@ -106,27 +110,10 @@ export default function MissedTrade() {
         <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <div className="flex-1">
+        <div>
           <h1 className="text-2xl font-bold tracking-tight">Missed Trade</h1>
           <p className="text-sm text-muted-foreground">Log a setup you didn't take</p>
         </div>
-        {hasDraft && (
-          <button
-            type="button"
-            onClick={() => {
-              localStorage.removeItem(MISSED_DRAFT_KEY);
-              setPair("");
-              setSession("");
-              setStrategy("");
-              setMissedReason("");
-              setMissedOutcome("");
-              setNotes("");
-            }}
-            className="text-xs text-muted-foreground hover:text-destructive transition-colors"
-          >
-            Clear draft
-          </button>
-        )}
       </div>
 
       <Card className="border-border">
@@ -157,6 +144,16 @@ export default function MissedTrade() {
           <div className="space-y-1.5">
             <Label className="text-xs">Why did you skip it?</Label>
             <PillSelector options={skipReasons} value={missedReason} onChange={setMissedReason} />
+            {/* Conditional free text when Other is selected */}
+            {missedReason === "other" && (
+              <Textarea
+                value={missedReasonNotes}
+                onChange={(e) => setMissedReasonNotes(e.target.value)}
+                placeholder="Describe why you skipped this setup..."
+                rows={2}
+                className="mt-2 text-xs"
+              />
+            )}
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">What happened after?</Label>
@@ -167,8 +164,8 @@ export default function MissedTrade() {
             <Textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. I saw the setup forming on GBPUSD during London open — clean CRT with a sweep of Asian lows — but hesitated because I had already taken two trades earlier. In hindsight the setup was valid and would have hit TP. Next time I need to trust the structure if it meets my criteria regardless of earlier results."
-              rows={4}
+              placeholder="e.g. I saw the setup forming on GBPUSD during London open — clean CRT with a sweep of Asian lows — but hesitated because I had already taken two trades earlier."
+              rows={3}
             />
           </div>
         </CardContent>
@@ -178,6 +175,35 @@ export default function MissedTrade() {
         {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         Save Missed Trade
       </Button>
+
+      {/* Recent missed trades list beneath the form */}
+      {recentMissed && recentMissed.length > 0 && (
+        <div className="space-y-3 pt-2">
+          <h2 className="text-sm font-semibold text-muted-foreground">Recent Missed Trades</h2>
+          <div className="space-y-2">
+            {recentMissed.map((trade: any) => (
+              <div key={trade.id} className="flex items-center justify-between rounded-lg border border-border bg-card p-3 opacity-75">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold">{trade.pair}</span>
+                    <Badge variant="outline" className="gap-1 text-xs text-muted-foreground">
+                      <EyeOff className="h-3 w-3" />
+                      Missed
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {trade.trade_date} · {trade.strategy}
+                    {trade.missed_reason && ` · ${trade.missed_reason}`}
+                  </p>
+                </div>
+                {trade.missed_outcome && (
+                  <span className="text-xs text-muted-foreground capitalize">{trade.missed_outcome}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
