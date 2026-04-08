@@ -206,8 +206,10 @@ export type Database = {
           emotion_before: string | null
           emotion_during: string | null
           entry_quality: string | null
+          entry_quality_notes: string | null
           entry_type: string | null
           exit_quality: string | null
+          exit_quality_notes: string | null
           followed_plan: boolean | null
           htf_bias_respected: boolean | null
           id: string
@@ -240,8 +242,10 @@ export type Database = {
           emotion_before?: string | null
           emotion_during?: string | null
           entry_quality?: string | null
+          entry_quality_notes?: string | null
           entry_type?: string | null
           exit_quality?: string | null
+          exit_quality_notes?: string | null
           followed_plan?: boolean | null
           htf_bias_respected?: boolean | null
           id?: string
@@ -274,8 +278,10 @@ export type Database = {
           emotion_before?: string | null
           emotion_during?: string | null
           entry_quality?: string | null
+          entry_quality_notes?: string | null
           entry_type?: string | null
           exit_quality?: string | null
+          exit_quality_notes?: string | null
           followed_plan?: boolean | null
           htf_bias_respected?: boolean | null
           id?: string
