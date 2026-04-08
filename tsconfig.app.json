@@ -15,14 +15,14 @@
     "noEmit": true,
     "jsx": "react-jsx",
 
-    /* Linting */
+    /* Linting (relaxed as per your setup) */
     "strict": false,
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noImplicitAny": false,
     "noFallthroughCasesInSwitch": false,
 
-    "baseUrl": ".",
+    /* Path aliases (NO baseUrl needed anymore) */
     "paths": {
       "@/*": ["./src/*"]
     }
